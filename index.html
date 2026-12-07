@@ -152,7 +152,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
     <div class="row"><input id="limit" type="number" min="0" max="600" step="5" style="width:110px"> minutes <button class="btn alt" id="resetday">Reset today's time</button></div>
 
     <h2>Shows he can watch</h2>
-    <p class="muted">Tap a show to approve it (green border). New shows are off by default.</p>
+    <p class="muted">Everything on the selected Plex profile is available (green border). Tap a show to hide it.</p>
     <div id="lib" class="lib"></div>
 
     <h2>Done</h2>
@@ -246,7 +246,7 @@ async function ensureServer(){
 const art = (thumb, w, h) => thumb ? server.uri+'/photo/:/transcode?'+new URLSearchParams({width:w,height:h,minSize:1,upscale:1,url:thumb,'X-Plex-Token':server.token}) : '';
 
 // ---------- kid home ----------
-let allowed = S.get('allowed', []).filter(a => S.get('approved', []).includes(a.rk));   // [{rk,title,thumb,type}]
+let allowed = S.get('allowed', []);   // [{rk,title,thumb,type}]
 function renderHome(){
   show('home');
   const g = $('grid');
@@ -443,7 +443,7 @@ $('reconnect').onclick = () => connect(+$('server').value);
 
 // everything the profile can see, minus anything the grown-up hid
 let everything = S.get('everything', []);
-function applyHidden(){ const h = new Set(S.get('approved', [])); allowed = everything.filter(a => h.has(a.rk)); S.set('allowed', allowed); }
+function applyHidden(){ const h = new Set(S.get('hidden', [])); allowed = everything.filter(a => !h.has(a.rk)); S.set('allowed', allowed); }
 async function syncAll(){
   if(!await ensureServer()) return false;
   const secs = ((await pms('/library/sections')).Directory || []).filter(d => d.type==='show' || d.type==='movie');
@@ -459,15 +459,15 @@ async function syncAll(){
 async function loadSections(){
   $('lib').innerHTML = '<p class="muted">Loading…</p>';
   await syncAll();
-  const h = new Set(S.get('approved', []));
-  $('lib').innerHTML = everything.length ? everything.map((m,i) => `<button class="pick ${h.has(m.rk)?'yes':''}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found on this profile.</p>';
+  const h = new Set(S.get('hidden', []));
+  $('lib').innerHTML = everything.length ? everything.map((m,i) => `<button class="pick ${h.has(m.rk)?'':'yes'}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found on this profile.</p>';
 }
 $('lib').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if(!b) return;
-  const m = everything[+b.dataset.i]; let h = S.get('approved', []);
+  const m = everything[+b.dataset.i]; let h = S.get('hidden', []);
   const was = h.includes(m.rk);
   h = was ? h.filter(x => x !== m.rk) : h.concat(m.rk);
-  S.set('approved', h); applyHidden(); b.classList.toggle('yes', !was);
+  S.set('hidden', h); applyHidden(); b.classList.toggle('yes', was);
 });
 
 // Plex Home profiles
@@ -490,14 +490,14 @@ $('useprofile').onclick = async () => {
     if(!r.ok) throw new Error(r.status===403 || r.status===401 ? 'wrong or missing profile PIN' : 'Plex said '+r.status);
     const j = await r.json(); if(!j.authToken) throw new Error('no login returned');
     S.set('ptoken', j.authToken); S.set('pname', u.title); $('ppin').value = '';
-    S.del('server'); server = null; S.set('hidden', []); S.set('approved', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
+    S.del('server'); server = null; S.set('hidden', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
     openParent();
   }catch(e){ msg('Could not switch: '+e.message); }
 };
 
 $('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/.test(p)){ msg('PIN must be 4 digits.'); return; } S.set('pin', p); $('newpin').value=''; msg('PIN saved.'); };
 $('signin').onclick = () => startSignIn().catch(e => msg('Problem: '+e.message));
-$('signout').onclick = () => { ['token','ptoken','pname','server','everything','allowed','hidden','approved'].forEach(S.del); everything = []; allowed = []; server = null; openParent(); };
+$('signout').onclick = () => { ['token','ptoken','pname','server','everything','allowed','hidden'].forEach(S.del); everything = []; allowed = []; server = null; openParent(); };
 $('done').onclick = renderHome;
 $('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
 $('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
