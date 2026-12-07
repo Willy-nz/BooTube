@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>BooTube</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#16123a">
+<meta name="theme-color" content="#19243b">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
@@ -77,6 +77,9 @@ video{width:100%;height:100%;object-fit:contain;background:#000}
 .pick span{position:absolute;inset:auto 0 0;font-size:13px;padding:4px;background:rgba(0,0,0,.7)}
 input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid var(--card);background:#0e0b28;color:#fff;min-height:48px}
 #msg{min-height:24px;color:var(--sun)}
+/* BooTube visual refresh */
+:root{--bg:#19243b;--card:#293952;--ink:#fff8e9;--sun:#ffd078;--coral:#ff997b;--mint:#a6e7ca}
+html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;padding:20px clamp(18px,4vw,54px) 24px}.top{margin-bottom:22px}.logo{display:flex;align-items:center;font-weight:900;letter-spacing:-2px;font-size:36px}.logo b{color:var(--sun)}.logo svg{width:48px;height:48px;margin-right:8px}#lock{opacity:1;background:var(--card);width:48px;height:48px}#lock svg{width:21px;height:21px}.welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px;padding:18px 24px;background:var(--card);border-radius:24px}.welcome h1{font-size:clamp(26px,5vw,42px);letter-spacing:-1.5px;line-height:1.1;margin:0 0 6px}.welcome p{color:#d4ddec;font-size:15px}.welcome svg{width:90px;height:80px;flex:none}.shelf-title{font-size:20px;margin:0 0 14px}.grid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:clamp(14px,2vw,24px)}.tile{border-radius:20px;box-shadow:none;outline:2px solid #ffffff13}.tile span{font-weight:700;text-align:left;font-size:14px;padding:30px 12px 12px;background:linear-gradient(transparent,#101725f2)}.tile:after{content:'▶';position:absolute;top:10px;right:10px;display:grid;place-items:center;background:#fff8e9;color:#19243b;border-radius:50%;width:32px;height:32px;font-size:13px}.empty{grid-column:1/-1;background:var(--card);border-radius:24px;padding:32px 16px}button:focus-visible{outline:3px solid var(--sun);outline-offset:4px}#parent{padding:24px;max-width:780px}#parent h2{border-top:1px solid #ffffff20;padding-top:20px;margin-top:28px}.btn{border-radius:14px}input,select{max-width:100%;background:#10192b;border-color:#41506b}.big{width:clamp(54px,10vw,88px);height:clamp(54px,10vw,88px);box-shadow:none}.big.play{width:clamp(70px,13vw,108px);height:clamp(70px,13vw,108px)}.big svg{width:45%;height:45%}.mid{gap:12px}.strip button{width:72px}.ov{bottom:132px}#now,#spin{pointer-events:none}@media(min-width:750px){.grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}@media(max-height:480px) and (orientation:landscape){.welcome{padding:10px 18px;margin-bottom:16px}.welcome svg{height:56px;width:70px}.welcome h1{font-size:26px}.top{margin-bottom:12px}.strip button{width:54px}.ov{bottom:100px}.mid{gap:8px}.big.home{width:50px;height:50px}.pad{grid-template-columns:repeat(3,58px);gap:5px}.pad button{height:42px;font-size:22px}#pinbox{gap:4px}#pindots{min-height:25px;font-size:24px}}
 </style>
 </head>
 <body>
@@ -84,10 +87,10 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
 <!-- KID HOME -->
 <section id="home" class="screen">
   <div class="top">
-    <div class="logo">Boo<b>Tube</b></div>
+    <div class="logo"><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ffd078" d="M15 52C15 28 30 12 50 12S85 28 85 52v25c0 10-10 12-16 3l-7-9-8 10c-3 4-8 4-12 0l-8-10-7 9c-6 9-12 5-12-3z"/><ellipse cx="38" cy="43" rx="5" ry="7" fill="#19243b"/><ellipse cx="62" cy="43" rx="5" ry="7" fill="#19243b"/><path d="M44 55q6 8 12 0" fill="none" stroke="#19243b" stroke-width="4" stroke-linecap="round"/></svg>Boo<b>Tube</b></div>
     <button id="lock" aria-label="Grown-ups (hold)"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg></button>
   </div>
-  <div id="grid" class="grid"></div>
+  <div class="welcome"><div><h1>Ready, set, watch!</h1><p>Pick a show and make yourself comfy.</p></div><svg viewBox="0 0 100 100" aria-hidden="true"><path fill="#ffd078" d="M15 52C15 28 30 12 50 12S85 28 85 52v25c0 10-10 12-16 3l-7-9-8 10c-3 4-8 4-12 0l-8-10-7 9c-6 9-12 5-12-3z"/><ellipse cx="38" cy="43" rx="5" ry="7" fill="#19243b"/><ellipse cx="62" cy="43" rx="5" ry="7" fill="#19243b"/><path d="M44 55q6 8 12 0" fill="none" stroke="#19243b" stroke-width="4" stroke-linecap="round"/></svg></div><h2 class="shelf-title">Your shows</h2><div id="grid" class="grid"></div>
 </section>
 
 <!-- PLAYER -->
@@ -149,7 +152,7 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
     <div class="row"><input id="limit" type="number" min="0" max="600" step="5" style="width:110px"> minutes <button class="btn alt" id="resetday">Reset today's time</button></div>
 
     <h2>Shows he can watch</h2>
-    <p class="muted">Everything on his Plex profile is on (green border). Tap one to hide it.</p>
+    <p class="muted">Tap a show to approve it (green border). New shows are off by default.</p>
     <div id="lib" class="lib"></div>
 
     <h2>Done</h2>
@@ -232,7 +235,7 @@ async function pms(path){
 // re-find the server if its address changed (e.g. phone left home wifi)
 async function ensureServer(){
   if(!server) return false;
-  try{ await pms('/identity'); return true; }catch(e){}
+  try{ await pms('/library/sections'); return true; }catch(e){}
   try{
     const list = await listServers();
     const res = list.find(x => x.clientIdentifier===server.id) || list.find(x => x.name===server.name);
@@ -243,7 +246,7 @@ async function ensureServer(){
 const art = (thumb, w, h) => thumb ? server.uri+'/photo/:/transcode?'+new URLSearchParams({width:w,height:h,minSize:1,upscale:1,url:thumb,'X-Plex-Token':server.token}) : '';
 
 // ---------- kid home ----------
-let allowed = S.get('allowed', []);   // [{rk,title,thumb,type}]
+let allowed = S.get('allowed', []).filter(a => S.get('approved', []).includes(a.rk));   // [{rk,title,thumb,type}]
 function renderHome(){
   show('home');
   const g = $('grid');
@@ -440,7 +443,7 @@ $('reconnect').onclick = () => connect(+$('server').value);
 
 // everything the profile can see, minus anything the grown-up hid
 let everything = S.get('everything', []);
-function applyHidden(){ const h = new Set(S.get('hidden', [])); allowed = everything.filter(a => !h.has(a.rk)); S.set('allowed', allowed); }
+function applyHidden(){ const h = new Set(S.get('approved', [])); allowed = everything.filter(a => h.has(a.rk)); S.set('allowed', allowed); }
 async function syncAll(){
   if(!await ensureServer()) return false;
   const secs = ((await pms('/library/sections')).Directory || []).filter(d => d.type==='show' || d.type==='movie');
@@ -456,15 +459,15 @@ async function syncAll(){
 async function loadSections(){
   $('lib').innerHTML = '<p class="muted">Loading…</p>';
   await syncAll();
-  const h = new Set(S.get('hidden', []));
-  $('lib').innerHTML = everything.length ? everything.map((m,i) => `<button class="pick ${h.has(m.rk)?'':'yes'}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found on this profile.</p>';
+  const h = new Set(S.get('approved', []));
+  $('lib').innerHTML = everything.length ? everything.map((m,i) => `<button class="pick ${h.has(m.rk)?'yes':''}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found on this profile.</p>';
 }
 $('lib').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if(!b) return;
-  const m = everything[+b.dataset.i]; let h = S.get('hidden', []);
+  const m = everything[+b.dataset.i]; let h = S.get('approved', []);
   const was = h.includes(m.rk);
   h = was ? h.filter(x => x !== m.rk) : h.concat(m.rk);
-  S.set('hidden', h); applyHidden(); b.classList.toggle('yes', was);
+  S.set('approved', h); applyHidden(); b.classList.toggle('yes', !was);
 });
 
 // Plex Home profiles
@@ -487,14 +490,14 @@ $('useprofile').onclick = async () => {
     if(!r.ok) throw new Error(r.status===403 || r.status===401 ? 'wrong or missing profile PIN' : 'Plex said '+r.status);
     const j = await r.json(); if(!j.authToken) throw new Error('no login returned');
     S.set('ptoken', j.authToken); S.set('pname', u.title); $('ppin').value = '';
-    S.del('server'); server = null; S.set('hidden', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
+    S.del('server'); server = null; S.set('hidden', []); S.set('approved', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
     openParent();
   }catch(e){ msg('Could not switch: '+e.message); }
 };
 
 $('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/.test(p)){ msg('PIN must be 4 digits.'); return; } S.set('pin', p); $('newpin').value=''; msg('PIN saved.'); };
 $('signin').onclick = () => startSignIn().catch(e => msg('Problem: '+e.message));
-$('signout').onclick = () => { ['token','ptoken','pname','server','everything','allowed','hidden'].forEach(S.del); everything = []; allowed = []; server = null; openParent(); };
+$('signout').onclick = () => { ['token','ptoken','pname','server','everything','allowed','hidden','approved'].forEach(S.del); everything = []; allowed = []; server = null; openParent(); };
 $('done').onclick = renderHome;
 $('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
 $('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
