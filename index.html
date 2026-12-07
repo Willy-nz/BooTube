@@ -49,6 +49,13 @@ video{width:100%;height:100%;object-fit:contain;background:#000}
 .big.home{background:var(--sun)}
 .big.play{width:120px;height:120px;background:var(--mint)}
 #now{position:absolute;top:max(12px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:20px;text-shadow:0 2px 6px #000}
+.strip{position:absolute;left:0;right:0;bottom:0;display:flex;gap:12px;overflow-x:auto;padding:12px max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.85));scroll-snap-type:x mandatory}
+.strip button{flex:none;width:96px;aspect-ratio:2/3;border-radius:14px;overflow:hidden;padding:0;scroll-snap-align:start;outline:4px solid transparent;background:var(--card)}
+.strip button.cur{outline-color:var(--sun)}
+.strip img{width:100%;height:100%;object-fit:cover}
+.ov{bottom:170px}
+#done2{position:fixed;inset:0;z-index:8;background:var(--bg);display:none;place-items:center;text-align:center;font-size:30px;font-weight:800}
+#done2.on{display:grid}
 #spin{position:absolute;inset:0;display:none;place-items:center;font-size:22px}
 #spin.on{display:grid}
 
@@ -96,7 +103,10 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
     </div>
     <button class="big" id="next" aria-label="Next show"><svg viewBox="0 0 24 24"><path d="M8.5 4 17 12l-8.5 8-2-2L13 12 6.5 5.9z"/></svg></button>
   </div>
+  <div id="strip" class="strip"></div>
 </div>
+
+<div id="done2"><div>All done for today!<br><span class="muted" style="font-size:18px">Time for something else.</span></div></div>
 
 <!-- GROWN-UP CHECK -->
 <div id="pinbox">
@@ -124,6 +134,14 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
     <h2>Grown-up PIN</h2>
     <p class="muted">Needed to open these settings. 4 digits.</p>
     <div class="row"><input id="newpin" inputmode="numeric" maxlength="4" placeholder="New PIN"><button class="btn alt" id="savepin">Save PIN</button></div>
+
+    <h2>Loudest volume</h2>
+    <p class="muted">BooTube never plays louder than this. Kids can't change it.</p>
+    <div class="row"><input id="vol" type="range" min="10" max="100" step="5" style="flex:1"><span id="volv"></span></div>
+
+    <h2>Watching time each day</h2>
+    <p class="muted">When time's up, BooTube shows "All done" until a grown-up unlocks it. 0 = no limit.</p>
+    <div class="row"><input id="limit" type="number" min="0" max="600" step="5" style="width:110px"> minutes <button class="btn alt" id="resetday">Reset today's time</button></div>
 
     <h2>Shows he can watch</h2>
     <p class="muted">Tap to turn on (green border). Saved straight away.</p>
@@ -247,11 +265,13 @@ async function pickEpisode(a){
 }
 async function play(i, nextEp){
   if(!allowed.length) return;
+  if(timeUp()){ $('done2').classList.add('on'); return; }
   cur = (i + allowed.length) % allowed.length;
   const a = allowed[cur];
   $('player').classList.add('on'); $('spin').classList.add('on'); $('now').textContent = a.title;
   goFull();
   stopStream();
+  renderStrip();
   try{
     if(!await ensureServer()) throw new Error('offline');
     ep = nextEp || await pickEpisode(a);
@@ -310,9 +330,33 @@ $('next').onclick = () => play(cur+1);
 $('prev').onclick = () => play(cur-1);
 $('back').onclick = () => { report('stopped'); stopStream(); $('player').classList.remove('on'); renderHome(); };
 
+// volume: locked to the grown-up's level
+const volCap = () => S.get('vol', 60) / 100;
+vid.volume = volCap();
+vid.addEventListener('volumechange', () => { if(Math.abs(vid.volume - volCap()) > 0.01 || vid.muted) { vid.muted = false; vid.volume = volCap(); } });
+
+// up-next strip, like YouTube Kids
+function renderStrip(){
+  $('strip').innerHTML = allowed.map((a,i) => `<button data-i="${i}" class="${i===cur?'cur':''}"><img alt="${esc(a.title)}" src="${esc(art(a.thumb,200,300))}"></button>`).join('');
+  const c = $('strip').querySelector('.cur'); if(c) c.scrollIntoView({inline:'center', block:'nearest'});
+}
+$('strip').addEventListener('click', e => { const b = e.target.closest('button'); if(b){ play(+b.dataset.i); } });
+
+// daily watching time
+const today = () => { const d = new Date(); return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate(); };
+function used(){ const u = S.get('used', {}); return u.day===today() ? u.sec : 0; }
+function addUsed(sec){ S.set('used', {day:today(), sec:used()+sec}); }
+function timeUp(){ const lim = S.get('limit', 0); return lim > 0 && used() >= lim*60; }
+setInterval(() => {
+  if($('player').classList.contains('on') && !vid.paused){
+    addUsed(5);
+    if(timeUp()){ vid.pause(); report('stopped'); stopStream(); $('player').classList.remove('on'); $('done2').classList.add('on'); }
+  }
+}, 5000);
+
 // swipe left/right to change show
 let sx = null;
-$('player').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive:true});
+$('player').addEventListener('touchstart', e => { sx = e.target.closest('#strip') ? null : e.touches[0].clientX; }, {passive:true});
 $('player').addEventListener('touchend', e => {
   if(sx===null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
   if(Math.abs(dx) > 90) play(dx < 0 ? cur+1 : cur-1);
@@ -326,6 +370,8 @@ const endHold = () => clearTimeout(holdT);
 lock.addEventListener('touchstart', startHold); lock.addEventListener('mousedown', startHold);
 ['touchend','touchcancel','mouseup','mouseleave'].forEach(ev => lock.addEventListener(ev, endHold));
 lock.addEventListener('contextmenu', e => e.preventDefault());
+$('done2').addEventListener('touchstart', startHold); $('done2').addEventListener('mousedown', startHold);
+['touchend','touchcancel','mouseup','mouseleave'].forEach(ev => $('done2').addEventListener(ev, endHold));
 
 $('pad').innerHTML = [1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(n => n==='' ? '<span></span>' : `<button data-n="${n}">${n}</button>`).join('');
 function openGate(){
@@ -350,7 +396,9 @@ $('pincancel').onclick = () => $('pinbox').classList.remove('on');
 // ---------- parent settings ----------
 let servers = [];
 async function openParent(){
-  show('parent'); msg('');
+  show('parent'); msg(''); $('done2').classList.remove('on');
+  $('vol').value = S.get('vol', 60); $('volv').textContent = $('vol').value + '%';
+  $('limit').value = S.get('limit', 0);
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   const signed = !!S.get('token');
   $('signedout').style.display = signed ? 'none' : '';
@@ -399,6 +447,16 @@ $('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/
 $('signin').onclick = () => startSignIn().catch(e => msg('Problem: '+e.message));
 $('signout').onclick = () => { ['token','server'].forEach(S.del); server = null; openParent(); };
 $('done').onclick = renderHome;
+$('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
+$('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
+$('resetday').onclick = () => { S.set('used', {day:today(), sec:0}); msg('Today’s time reset.'); };
+
+// Android back button: go to the shows screen instead of closing the app
+history.pushState({bt:1}, '');
+addEventListener('popstate', () => {
+  history.pushState({bt:1}, '');
+  if($('player').classList.contains('on')) $('back').click();
+});
 
 // ---------- start ----------
 (async () => {
