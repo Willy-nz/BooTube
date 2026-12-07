@@ -128,6 +128,11 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
   </div>
 
   <div id="signedin" style="display:none">
+    <h2>Whose Plex profile</h2>
+    <p class="muted">BooTube shows only what this profile can see in Plex.</p>
+    <div class="row"><select id="profile"></select><input id="ppin" inputmode="numeric" maxlength="4" placeholder="Profile PIN (if any)" style="width:190px"><button class="btn alt" id="useprofile">Use this profile</button></div>
+    <p class="muted" id="pnow"></p>
+
     <h2>Server</h2>
     <div class="row"><select id="server"></select><button class="btn alt" id="reconnect">Connect</button></div>
 
@@ -144,8 +149,7 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
     <div class="row"><input id="limit" type="number" min="0" max="600" step="5" style="width:110px"> minutes <button class="btn alt" id="resetday">Reset today's time</button></div>
 
     <h2>Shows he can watch</h2>
-    <p class="muted">Tap to turn on (green border). Saved straight away.</p>
-    <div class="row"><select id="section"></select></div>
+    <p class="muted">Everything on his Plex profile is on (green border). Tap one to hide it.</p>
     <div id="lib" class="lib"></div>
 
     <h2>Done</h2>
@@ -202,7 +206,7 @@ async function finishSignIn(){
 // ---------- server ----------
 let server = S.get('server');   // {name, uri, token}
 async function listServers(){
-  const r = await fetch('https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1', {headers:hdr(S.get('token'))});
+  const r = await fetch('https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1', {headers:hdr(S.get('ptoken') || S.get('token'))});
   if(!r.ok) throw new Error('Plex said '+r.status);
   return (await r.json()).filter(x => (x.provides||'').includes('server'));
 }
@@ -415,6 +419,7 @@ async function openParent(){
   $('signedin').style.display = signed ? '' : 'none';
   if(!signed) return;
   try{
+    await loadProfiles();
     msg('Finding your Plex server…');
     servers = await listServers();
     $('server').innerHTML = servers.map((s,i) => `<option value="${i}" ${server && s.clientIdentifier===server.id ? 'selected':''}>${esc(s.name)}${s.owned?'':' (shared)'}</option>`).join('');
@@ -433,29 +438,63 @@ async function connect(i){
 }
 $('reconnect').onclick = () => connect(+$('server').value);
 
-async function loadSections(){
+// everything the profile can see, minus anything the grown-up hid
+let everything = S.get('everything', []);
+function applyHidden(){ const h = new Set(S.get('hidden', [])); allowed = everything.filter(a => !h.has(a.rk)); S.set('allowed', allowed); }
+async function syncAll(){
+  if(!await ensureServer()) return false;
   const secs = ((await pms('/library/sections')).Directory || []).filter(d => d.type==='show' || d.type==='movie');
-  $('section').innerHTML = secs.map(d => `<option value="${esc(d.key)}">${esc(d.title)}</option>`).join('');
-  if(secs.length) loadLib(secs[0].key);
+  let all = [];
+  for(const d of secs){
+    const items = (await pms('/library/sections/'+encodeURIComponent(d.key)+'/all')).Metadata || [];
+    all = all.concat(items.map(m => ({rk:m.ratingKey, title:m.title, thumb:m.thumb, type:m.type, genres:(m.Genre||[]).map(g => g.tag)})));
+  }
+  if($('player').classList.contains('on')) return true;   // don't reshuffle mid-show
+  everything = all; S.set('everything', all); applyHidden();
+  return true;
 }
-$('section').onchange = e => loadLib(e.target.value);
-let libItems = [];
-async function loadLib(key){
+async function loadSections(){
   $('lib').innerHTML = '<p class="muted">Loading…</p>';
-  libItems = ((await pms('/library/sections/'+encodeURIComponent(key)+'/all')).Metadata || []);
-  const on = new Set(allowed.map(a => a.rk));
-  $('lib').innerHTML = libItems.map((m,i) => `<button class="pick ${on.has(m.ratingKey)?'yes':''}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('');
+  await syncAll();
+  const h = new Set(S.get('hidden', []));
+  $('lib').innerHTML = everything.length ? everything.map((m,i) => `<button class="pick ${h.has(m.rk)?'':'yes'}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found on this profile.</p>';
 }
 $('lib').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if(!b) return;
-  const m = libItems[+b.dataset.i];
-  const k = allowed.findIndex(a => a.rk===m.ratingKey);
-  if(k >= 0) allowed.splice(k,1); else allowed.push({rk:m.ratingKey, title:m.title, thumb:m.thumb, type:m.type, genres:(m.Genre||[]).map(g => g.tag)});
-  S.set('allowed', allowed); b.classList.toggle('yes', k < 0);
+  const m = everything[+b.dataset.i]; let h = S.get('hidden', []);
+  const was = h.includes(m.rk);
+  h = was ? h.filter(x => x !== m.rk) : h.concat(m.rk);
+  S.set('hidden', h); applyHidden(); b.classList.toggle('yes', was);
 });
+
+// Plex Home profiles
+let profiles = [];
+async function loadProfiles(){
+  $('pnow').textContent = S.get('pname') ? 'Using: '+S.get('pname') : 'Using: your own account (everything)';
+  try{
+    const r = await fetch('https://plex.tv/api/v2/home/users', {headers:hdr(S.get('token'))});
+    if(!r.ok) throw new Error(r.status);
+    profiles = (await r.json()).users || [];
+    $('profile').innerHTML = profiles.map((u,i) => `<option value="${i}" ${u.title===S.get('pname')?'selected':''}>${esc(u.title)}${u.protected?' (PIN)':''}</option>`).join('');
+  }catch(e){ $('profile').innerHTML = '<option>Could not load profiles</option>'; }
+}
+$('useprofile').onclick = async () => {
+  const u = profiles[+$('profile').value]; if(!u) return;
+  msg('Switching to '+u.title+'…');
+  try{
+    const pin = $('ppin').value.trim();
+    const r = await fetch('https://plex.tv/api/v2/home/users/'+encodeURIComponent(u.uuid)+'/switch'+(pin ? '?pin='+encodeURIComponent(pin) : ''), {method:'POST', headers:hdr(S.get('token'))});
+    if(!r.ok) throw new Error(r.status===403 || r.status===401 ? 'wrong or missing profile PIN' : 'Plex said '+r.status);
+    const j = await r.json(); if(!j.authToken) throw new Error('no login returned');
+    S.set('ptoken', j.authToken); S.set('pname', u.title); $('ppin').value = '';
+    S.del('server'); server = null; S.set('hidden', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
+    openParent();
+  }catch(e){ msg('Could not switch: '+e.message); }
+};
+
 $('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/.test(p)){ msg('PIN must be 4 digits.'); return; } S.set('pin', p); $('newpin').value=''; msg('PIN saved.'); };
 $('signin').onclick = () => startSignIn().catch(e => msg('Problem: '+e.message));
-$('signout').onclick = () => { ['token','server'].forEach(S.del); server = null; openParent(); };
+$('signout').onclick = () => { ['token','ptoken','pname','server','everything','allowed','hidden'].forEach(S.del); everything = []; allowed = []; server = null; openParent(); };
 $('done').onclick = renderHome;
 $('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
 $('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
@@ -473,6 +512,7 @@ addEventListener('popstate', () => {
   if(S.get('pinId')){ show('parent'); msg('Finishing sign-in…'); if(await finishSignIn().catch(()=>false)){ openParent(); return; } }
   if(!S.get('token') || !server){ openParent(); return; }
   renderHome();
+  syncAll().then(() => { if($('home').classList.contains('on') && !$('player').classList.contains('on')) renderHome(); }).catch(()=>{});
 })();
 }
 </script>
