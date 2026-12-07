@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>BooTube</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#16123a">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#16123a;--card:#241e5c;--ink:#fff;--sun:#ffc93c;--coral:#ff5a36;--mint:#3ee0b0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:18px/1.4 "Baloo 2",system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+.screen{display:none;min-height:100%;padding:max(16px,env(safe-area-inset-top)) 16px max(16px,env(safe-area-inset-bottom))}
+.screen.on{display:block}
+button{font:inherit;border:0;border-radius:18px;cursor:pointer}
+.btn{background:var(--sun);color:#1b1440;font-weight:800;padding:12px 22px;min-height:48px}
+.btn.alt{background:var(--card);color:#fff}
+h1{font-size:30px;margin:4px 0 12px;font-weight:800}
+h2{font-size:22px;margin:20px 0 8px}
+p{margin:6px 0}
+.muted{opacity:.75;font-size:16px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* kid home */
+#home{padding-top:max(10px,env(safe-area-inset-top))}
+.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.logo{font-size:34px;font-weight:800;letter-spacing:.5px}
+.logo b{color:var(--coral)}
+#lock{width:56px;height:56px;border-radius:50%;background:transparent;opacity:.25}
+#lock svg{width:26px;height:26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.tile{position:relative;aspect-ratio:2/3;border-radius:22px;overflow:hidden;background:var(--card);padding:0;box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .12s}
+.tile:active{transform:scale(.95)}
+.tile img{width:100%;height:100%;object-fit:cover;display:block}
+.tile span{position:absolute;inset:auto 0 0;padding:8px;font-size:15px;background:linear-gradient(transparent,rgba(0,0,0,.8))}
+.empty{text-align:center;padding:60px 10px}
+
+/* player */
+#player{position:fixed;inset:0;background:#000;display:none;z-index:5}
+#player.on{display:block}
+video{width:100%;height:100%;object-fit:contain;background:#000}
+.ov{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 max(12px,env(safe-area-inset-left));transition:opacity .25s}
+.ov.hide{opacity:0;pointer-events:none}
+.big{width:96px;height:96px;border-radius:50%;background:rgba(255,255,255,.92);display:grid;place-items:center;box-shadow:0 6px 0 rgba(0,0,0,.4)}
+.big svg{width:48px;height:48px;fill:var(--bg)}
+.mid{display:flex;flex-direction:column;gap:22px;align-items:center}
+.big.home{background:var(--sun)}
+.big.play{width:120px;height:120px;background:var(--mint)}
+#now{position:absolute;top:max(12px,env(safe-area-inset-top));left:0;right:0;text-align:center;font-size:20px;text-shadow:0 2px 6px #000}
+#spin{position:absolute;inset:0;display:none;place-items:center;font-size:22px}
+#spin.on{display:grid}
+
+/* pin pad */
+#pinbox{position:fixed;inset:0;background:rgba(10,8,30,.96);display:none;z-index:9;align-items:center;justify-content:center;flex-direction:column;gap:14px}
+#pinbox.on{display:flex}
+#pindots{font-size:34px;letter-spacing:12px;min-height:46px}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:12px}
+.pad button{height:76px;font-size:30px;background:var(--card);color:#fff}
+#sum{font-size:26px;font-weight:800}
+
+/* parent */
+#parent{max-width:900px;margin:0 auto}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-top:10px}
+.pick{position:relative;aspect-ratio:2/3;border-radius:14px;overflow:hidden;padding:0;background:var(--card);opacity:.4;outline:4px solid transparent}
+.pick.yes{opacity:1;outline-color:var(--mint)}
+.pick img{width:100%;height:100%;object-fit:cover}
+.pick span{position:absolute;inset:auto 0 0;font-size:13px;padding:4px;background:rgba(0,0,0,.7)}
+input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;border:2px solid var(--card);background:#0e0b28;color:#fff;min-height:48px}
+#msg{min-height:24px;color:var(--sun)}
+</style>
+</head>
+<body>
+
+<!-- KID HOME -->
+<section id="home" class="screen">
+  <div class="top">
+    <div class="logo">Boo<b>Tube</b></div>
+    <button id="lock" aria-label="Grown-ups (hold)"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg></button>
+  </div>
+  <div id="grid" class="grid"></div>
+</section>
+
+<!-- PLAYER -->
+<div id="player">
+  <video id="vid" playsinline></video>
+  <div id="spin">Loading…</div>
+  <div id="now"></div>
+  <div id="ov" class="ov">
+    <button class="big" id="prev" aria-label="Previous show"><svg viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8 2-2L11 12l6.5-6z"/></svg></button>
+    <div class="mid">
+      <button class="big play" id="pp" aria-label="Play or pause"><svg viewBox="0 0 24 24" id="ppi"><path d="M8 5v14l11-7z"/></svg></button>
+      <button class="big home" id="back" aria-label="Back to shows"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
+    </div>
+    <button class="big" id="next" aria-label="Next show"><svg viewBox="0 0 24 24"><path d="M8.5 4 17 12l-8.5 8-2-2L13 12 6.5 5.9z"/></svg></button>
+  </div>
+</div>
+
+<!-- GROWN-UP CHECK -->
+<div id="pinbox">
+  <div id="pintitle">Grown-ups only</div>
+  <div id="sum"></div>
+  <div id="pindots"></div>
+  <div class="pad" id="pad"></div>
+  <button class="btn alt" id="pincancel">Cancel</button>
+</div>
+
+<!-- PARENT SETTINGS -->
+<section id="parent" class="screen">
+  <h1>BooTube settings</h1>
+  <div id="msg"></div>
+
+  <div id="signedout">
+    <p>Sign in with your Plex account. Your login is saved only on this phone.</p>
+    <button class="btn" id="signin">Sign in to Plex</button>
+  </div>
+
+  <div id="signedin" style="display:none">
+    <h2>Server</h2>
+    <div class="row"><select id="server"></select><button class="btn alt" id="reconnect">Connect</button></div>
+
+    <h2>Grown-up PIN</h2>
+    <p class="muted">Needed to open these settings. 4 digits.</p>
+    <div class="row"><input id="newpin" inputmode="numeric" maxlength="4" placeholder="New PIN"><button class="btn alt" id="savepin">Save PIN</button></div>
+
+    <h2>Shows he can watch</h2>
+    <p class="muted">Tap to turn on (green border). Saved straight away.</p>
+    <div class="row"><select id="section"></select></div>
+    <div id="lib" class="lib"></div>
+
+    <h2>Done</h2>
+    <div class="row">
+      <button class="btn" id="done">Back to BooTube</button>
+      <button class="btn alt" id="signout">Sign out of Plex</button>
+    </div>
+  </div>
+</section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const PRODUCT = 'BooTube';
+
+// ---------- storage (phone only) ----------
+const S = {
+  get(k, d){ try{ const v = localStorage.getItem('bt.'+k); return v===null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem('bt.'+k, JSON.stringify(v)); }catch(e){} },
+  del(k){ try{ localStorage.removeItem('bt.'+k); }catch(e){} }
+};
+let cid = S.get('cid');
+if(!cid){ cid = 'bootube-' + (crypto.randomUUID ? crypto.randomUUID() : Date.now()+'-'+Math.random().toString(36).slice(2)); S.set('cid', cid); }
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hdr = tok => { const h = {'Accept':'application/json','X-Plex-Product':PRODUCT,'X-Plex-Client-Identifier':cid,'X-Plex-Platform':'Chrome','X-Plex-Device':'Android'}; if(tok) h['X-Plex-Token']=tok; return h; };
+const msg = t => { $('msg').textContent = t || ''; };
+
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id===id)); }
+
+// ---------- plex.tv sign in (PIN flow) ----------
+async function startSignIn(){
+  msg('Opening Plex sign-in…');
+  const r = await fetch('https://plex.tv/api/v2/pins?strong=true', {method:'POST', headers:hdr()});
+  if(!r.ok){ msg('Could not reach Plex ('+r.status+').'); return; }
+  const pin = await r.json();
+  S.set('pinId', pin.id);
+  const back = location.href.split('#')[0].split('?')[0];
+  location.href = 'https://app.plex.tv/auth#?' + new URLSearchParams({
+    clientID: cid, code: pin.code, forwardUrl: back, 'context[device][product]': PRODUCT
+  }).toString();
+}
+async function finishSignIn(){
+  const id = S.get('pinId'); if(!id) return false;
+  const r = await fetch('https://plex.tv/api/v2/pins/'+id, {headers:hdr()});
+  S.del('pinId');
+  if(!r.ok) return false;
+  const p = await r.json();
+  if(p.authToken){ S.set('token', p.authToken); return true; }
+  return false;
+}
+
+// ---------- server ----------
+let server = S.get('server');   // {name, uri, token}
+async function listServers(){
+  const r = await fetch('https://plex.tv/api/v2/resources?includeHttps=1&includeRelay=1', {headers:hdr(S.get('token'))});
+  if(!r.ok) throw new Error('Plex said '+r.status);
+  return (await r.json()).filter(x => (x.provides||'').includes('server'));
+}
+async function tryConn(res){
+  // secure connections only (the page is https). local first, relay last.
+  const cs = (res.connections||[]).filter(c => c.uri && c.uri.startsWith('https'))
+    .sort((a,b) => (b.local-a.local) || (a.relay-b.relay));
+  for(const c of cs){
+    try{
+      const ctl = new AbortController(); const t = setTimeout(()=>ctl.abort(), 5000);
+      const r = await fetch(c.uri+'/identity', {headers:hdr(res.accessToken), signal:ctl.signal});
+      clearTimeout(t);
+      if(r.ok) return {name:res.name, id:res.clientIdentifier, uri:c.uri, token:res.accessToken};
+    }catch(e){}
+  }
+  return null;
+}
+async function pms(path){
+  const r = await fetch(server.uri+path, {headers:hdr(server.token)});
+  if(!r.ok) throw new Error('Server said '+r.status);
+  return (await r.json()).MediaContainer || {};
+}
+// re-find the server if its address changed (e.g. phone left home wifi)
+async function ensureServer(){
+  if(!server) return false;
+  try{ await pms('/identity'); return true; }catch(e){}
+  try{
+    const list = await listServers();
+    const res = list.find(x => x.clientIdentifier===server.id) || list.find(x => x.name===server.name);
+    if(res){ const s = await tryConn(res); if(s){ server = s; S.set('server', s); return true; } }
+  }catch(e){}
+  return false;
+}
+const art = (thumb, w, h) => thumb ? server.uri+'/photo/:/transcode?'+new URLSearchParams({width:w,height:h,minSize:1,upscale:1,url:thumb,'X-Plex-Token':server.token}) : '';
+
+// ---------- kid home ----------
+let allowed = S.get('allowed', []);   // [{rk,title,thumb,type}]
+function renderHome(){
+  show('home');
+  const g = $('grid');
+  if(!allowed.length){ g.innerHTML = '<div class="empty">No shows yet.<br><span class="muted">Hold the lock to set up.</span></div>'; return; }
+  g.innerHTML = allowed.map((a,i) => `<button class="tile" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(a.thumb,300,450))}"><span>${esc(a.title)}</span></button>`).join('');
+}
+$('grid').addEventListener('click', e => { const b = e.target.closest('.tile'); if(b) play(+b.dataset.i); });
+
+// ---------- player ----------
+const vid = $('vid'); let hls = null, cur = -1, ep = null, sess = '', tick = null, hideT = null;
+function stopStream(){
+  clearInterval(tick);
+  if(hls){ hls.destroy(); hls = null; }
+  vid.removeAttribute('src'); vid.load();
+  if(sess && server){ fetch(server.uri+'/video/:/transcode/universal/stop?session='+sess, {headers:hdr(server.token)}).catch(()=>{}); }
+  sess = '';
+}
+async function pickEpisode(a){
+  if(a.type !== 'show') return {ratingKey:a.rk, title:a.title, duration:0, viewOffset:0};
+  const eps = (await pms('/library/metadata/'+a.rk+'/allLeaves')).Metadata || [];
+  if(!eps.length) return null;
+  return eps.find(e => e.viewOffset) || eps.find(e => !e.viewCount) || eps[0];
+}
+async function play(i, nextEp){
+  if(!allowed.length) return;
+  cur = (i + allowed.length) % allowed.length;
+  const a = allowed[cur];
+  $('player').classList.add('on'); $('spin').classList.add('on'); $('now').textContent = a.title;
+  goFull();
+  stopStream();
+  try{
+    if(!await ensureServer()) throw new Error('offline');
+    ep = nextEp || await pickEpisode(a);
+    if(!ep) throw new Error('none');
+    sess = 'bt' + Date.now().toString(36);
+    const q = new URLSearchParams({
+      path:'/library/metadata/'+ep.ratingKey, mediaIndex:0, partIndex:0, protocol:'hls',
+      fastSeek:1, directPlay:0, directStream:1, directStreamAudio:1, videoQuality:100, maxVideoBitrate:4000,
+      videoResolution:'1280x720', subtitles:'none', session:sess, location:'lan',
+      'X-Plex-Session-Identifier':sess, 'X-Plex-Client-Identifier':cid, 'X-Plex-Product':PRODUCT,
+      'X-Plex-Platform':'Chrome', 'X-Plex-Device':'Android', 'X-Plex-Token':server.token
+    });
+    const url = server.uri+'/video/:/transcode/universal/start.m3u8?'+q;
+    if(window.Hls && Hls.isSupported()){
+      hls = new Hls(); hls.loadSource(url); hls.attachMedia(vid);
+      hls.on(Hls.Events.ERROR, (_, d) => { if(d.fatal){ $('spin').textContent = 'Can’t play this one'; $('spin').classList.add('on'); } });
+    } else { vid.src = url; }
+    $('spin').textContent = 'Loading…';
+    vid.addEventListener('loadedmetadata', () => { if(ep && ep.viewOffset) vid.currentTime = ep.viewOffset/1000; }, {once:true});
+    vid.play().catch(()=>{});
+    tick = setInterval(report, 10000);
+  }catch(e){
+    $('spin').textContent = e.message==='offline' ? 'Can’t find the TV box' : 'Can’t play this one';
+  }
+  poke();
+}
+function report(state){
+  if(!ep || !server || !vid.duration) return;
+  const q = new URLSearchParams({ratingKey:ep.ratingKey, key:'/library/metadata/'+ep.ratingKey, state:state||(vid.paused?'paused':'playing'),
+    time:Math.floor(vid.currentTime*1000), duration:ep.duration||Math.floor(vid.duration*1000)});
+  fetch(server.uri+'/:/timeline?'+q, {headers:Object.assign(hdr(server.token),{'X-Plex-Session-Identifier':sess})}).catch(()=>{});
+}
+vid.addEventListener('playing', () => { $('spin').classList.remove('on'); setIcon(); });
+vid.addEventListener('pause', setIcon);
+vid.addEventListener('ended', async () => {
+  // mark watched, then carry on with the next episode of the same show
+  if(ep){ fetch(server.uri+'/:/scrobble?identifier=com.plexapp.plugins.library&key='+ep.ratingKey, {headers:hdr(server.token)}).catch(()=>{}); }
+  const a = allowed[cur];
+  if(a && a.type==='show' && ep){
+    try{
+      const eps = (await pms('/library/metadata/'+a.rk+'/allLeaves')).Metadata || [];
+      const k = eps.findIndex(e => e.ratingKey===ep.ratingKey);
+      const nx = eps[(k+1) % eps.length]; if(nx){ nx.viewOffset = 0; play(cur, nx); return; }
+    }catch(e){}
+  }
+  play(cur+1);
+});
+function setIcon(){ $('ppi').innerHTML = vid.paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; }
+function poke(){ $('ov').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if(!vid.paused) $('ov').classList.add('hide'); }, 3500); }
+function goFull(){ const d = document.documentElement; if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(()=>{}); }
+
+$('ov').addEventListener('click', e => { if(e.target===$('ov')) { if($('ov').classList.contains('hide')) poke(); else $('ov').classList.add('hide'); } });
+$('player').addEventListener('click', e => { if(e.target===vid || e.target===$('spin')) poke(); });
+$('pp').onclick = () => { vid.paused ? vid.play().catch(()=>{}) : vid.pause(); poke(); };
+$('next').onclick = () => play(cur+1);
+$('prev').onclick = () => play(cur-1);
+$('back').onclick = () => { report('stopped'); stopStream(); $('player').classList.remove('on'); renderHome(); };
+
+// swipe left/right to change show
+let sx = null;
+$('player').addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, {passive:true});
+$('player').addEventListener('touchend', e => {
+  if(sx===null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if(Math.abs(dx) > 90) play(dx < 0 ? cur+1 : cur-1);
+});
+
+// ---------- grown-up gate: hold lock 2s, then PIN (or a sum if no PIN yet) ----------
+let holdT = null, entry = '', answer = null;
+const lock = $('lock');
+const startHold = e => { e.preventDefault(); holdT = setTimeout(openGate, 2000); };
+const endHold = () => clearTimeout(holdT);
+lock.addEventListener('touchstart', startHold); lock.addEventListener('mousedown', startHold);
+['touchend','touchcancel','mouseup','mouseleave'].forEach(ev => lock.addEventListener(ev, endHold));
+lock.addEventListener('contextmenu', e => e.preventDefault());
+
+$('pad').innerHTML = [1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(n => n==='' ? '<span></span>' : `<button data-n="${n}">${n}</button>`).join('');
+function openGate(){
+  entry = ''; $('pindots').textContent = '';
+  if(S.get('pin')){ answer = null; $('pintitle').textContent = 'Grown-ups only'; $('sum').textContent = 'Enter PIN'; }
+  else { const a = 6+Math.floor(Math.random()*7), b = 6+Math.floor(Math.random()*7); answer = String(a*b); $('pintitle').textContent = 'Grown-ups only'; $('sum').textContent = a+' × '+b+' = ?'; }
+  $('pinbox').classList.add('on');
+}
+$('pad').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const n = b.dataset.n;
+  if(n==='⌫') entry = entry.slice(0,-1); else entry += n;
+  const want = answer || S.get('pin');
+  $('pindots').textContent = '•'.repeat(entry.length);
+  if(entry.length >= want.length){
+    if(entry === want){ $('pinbox').classList.remove('on'); openParent(); }
+    else { entry = ''; $('pindots').textContent = 'Try again'; setTimeout(()=>{ $('pindots').textContent=''; }, 900); }
+  }
+});
+$('pincancel').onclick = () => $('pinbox').classList.remove('on');
+
+// ---------- parent settings ----------
+let servers = [];
+async function openParent(){
+  show('parent'); msg('');
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  const signed = !!S.get('token');
+  $('signedout').style.display = signed ? 'none' : '';
+  $('signedin').style.display = signed ? '' : 'none';
+  if(!signed) return;
+  try{
+    msg('Finding your Plex server…');
+    servers = await listServers();
+    $('server').innerHTML = servers.map((s,i) => `<option value="${i}" ${server && s.clientIdentifier===server.id ? 'selected':''}>${esc(s.name)}${s.owned?'':' (shared)'}</option>`).join('');
+    if(!server && servers.length){ await connect(servers.findIndex(s=>s.owned) >= 0 ? servers.findIndex(s=>s.owned) : 0); }
+    else if(server && await ensureServer()) { msg('Connected to '+server.name); await loadSections(); }
+    else msg('Server not reachable. Is it on?');
+  }catch(e){ msg('Problem: '+e.message); }
+}
+async function connect(i){
+  msg('Connecting…');
+  const s = await tryConn(servers[i]);
+  if(!s){ msg('Couldn’t connect to '+servers[i].name+'. Check Plex remote access / secure connections.'); return; }
+  server = s; S.set('server', s); $('server').value = i;
+  msg('Connected to '+s.name);
+  await loadSections();
+}
+$('reconnect').onclick = () => connect(+$('server').value);
+
+async function loadSections(){
+  const secs = ((await pms('/library/sections')).Directory || []).filter(d => d.type==='show' || d.type==='movie');
+  $('section').innerHTML = secs.map(d => `<option value="${esc(d.key)}">${esc(d.title)}</option>`).join('');
+  if(secs.length) loadLib(secs[0].key);
+}
+$('section').onchange = e => loadLib(e.target.value);
+let libItems = [];
+async function loadLib(key){
+  $('lib').innerHTML = '<p class="muted">Loading…</p>';
+  libItems = ((await pms('/library/sections/'+encodeURIComponent(key)+'/all')).Metadata || []);
+  const on = new Set(allowed.map(a => a.rk));
+  $('lib').innerHTML = libItems.map((m,i) => `<button class="pick ${on.has(m.ratingKey)?'yes':''}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('');
+}
+$('lib').addEventListener('click', e => {
+  const b = e.target.closest('.pick'); if(!b) return;
+  const m = libItems[+b.dataset.i];
+  const k = allowed.findIndex(a => a.rk===m.ratingKey);
+  if(k >= 0) allowed.splice(k,1); else allowed.push({rk:m.ratingKey, title:m.title, thumb:m.thumb, type:m.type});
+  S.set('allowed', allowed); b.classList.toggle('yes', k < 0);
+});
+$('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/.test(p)){ msg('PIN must be 4 digits.'); return; } S.set('pin', p); $('newpin').value=''; msg('PIN saved.'); };
+$('signin').onclick = () => startSignIn().catch(e => msg('Problem: '+e.message));
+$('signout').onclick = () => { ['token','server'].forEach(S.del); server = null; openParent(); };
+$('done').onclick = renderHome;
+
+// ---------- start ----------
+(async () => {
+  if(S.get('pinId')){ show('parent'); msg('Finishing sign-in…'); if(await finishSignIn().catch(()=>false)){ openParent(); return; } }
+  if(!S.get('token') || !server){ openParent(); return; }
+  renderHome();
+})();
+}
+</script>
+</body>
