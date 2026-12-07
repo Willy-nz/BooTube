@@ -244,7 +244,9 @@ function renderHome(){
   show('home');
   const g = $('grid');
   if(!allowed.length){ g.innerHTML = '<div class="empty">No shows yet.<br><span class="muted">Hold the lock to set up.</span></div>'; return; }
-  g.innerHTML = allowed.map((a,i) => `<button class="tile" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(a.thumb,300,450))}"><span>${esc(a.title)}</span></button>`).join('');
+  const pc = S.get('plays', {});
+  const order = allowed.map((a,i) => ({a,i})).sort((x,y) => (pc[y.a.rk]||0)-(pc[x.a.rk]||0));
+  g.innerHTML = order.map(({a,i}) => `<button class="tile" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(a.thumb,300,450))}"><span>${esc(a.title)}</span></button>`).join('');
 }
 $('grid').addEventListener('click', e => { const b = e.target.closest('.tile'); if(b) play(+b.dataset.i); });
 
@@ -268,6 +270,7 @@ async function play(i, nextEp){
   if(timeUp()){ $('done2').classList.add('on'); return; }
   cur = (i + allowed.length) % allowed.length;
   const a = allowed[cur];
+  const pc = S.get('plays', {}); pc[a.rk] = (pc[a.rk]||0)+1; S.set('plays', pc);
   $('player').classList.add('on'); $('spin').classList.add('on'); $('now').textContent = a.title;
   goFull();
   stopStream();
@@ -336,9 +339,16 @@ vid.volume = volCap();
 vid.addEventListener('volumechange', () => { if(Math.abs(vid.volume - volCap()) > 0.01 || vid.muted) { vid.muted = false; vid.volume = volCap(); } });
 
 // up-next strip, like YouTube Kids
+// recommended order: shows of the same kind first, then his favourites, then ones he hasn't tried much
+function recommend(){
+  const pc = S.get('plays', {}), me = allowed[cur] || {};
+  const shared = a => (a.genres||[]).filter(g => (me.genres||[]).includes(g)).length;
+  return allowed.map((a,i) => ({a, i})).filter(x => x.i !== cur)
+    .sort((x,y) => (shared(y.a)-shared(x.a)) || ((pc[y.a.rk]||0)-(pc[x.a.rk]||0)));
+}
 function renderStrip(){
-  $('strip').innerHTML = allowed.map((a,i) => `<button data-i="${i}" class="${i===cur?'cur':''}"><img alt="${esc(a.title)}" src="${esc(art(a.thumb,200,300))}"></button>`).join('');
-  const c = $('strip').querySelector('.cur'); if(c) c.scrollIntoView({inline:'center', block:'nearest'});
+  $('strip').innerHTML = recommend().map(({a,i}) => `<button data-i="${i}"><img alt="${esc(a.title)}" src="${esc(art(a.thumb,200,300))}"></button>`).join('');
+  $('strip').scrollLeft = 0;
 }
 $('strip').addEventListener('click', e => { const b = e.target.closest('button'); if(b){ play(+b.dataset.i); } });
 
@@ -440,7 +450,7 @@ $('lib').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if(!b) return;
   const m = libItems[+b.dataset.i];
   const k = allowed.findIndex(a => a.rk===m.ratingKey);
-  if(k >= 0) allowed.splice(k,1); else allowed.push({rk:m.ratingKey, title:m.title, thumb:m.thumb, type:m.type});
+  if(k >= 0) allowed.splice(k,1); else allowed.push({rk:m.ratingKey, title:m.title, thumb:m.thumb, type:m.type, genres:(m.Genre||[]).map(g => g.tag)});
   S.set('allowed', allowed); b.classList.toggle('yes', k < 0);
 });
 $('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/.test(p)){ msg('PIN must be 4 digits.'); return; } S.set('pin', p); $('newpin').value=''; msg('PIN saved.'); };
