@@ -202,12 +202,12 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
   <div id="spin"><img id="spinimg" alt=""><div class="dots"><i></i><i></i><i></i></div><div id="spint"></div></div>
   <div id="now"></div>
   <div id="ov" class="ov">
-    <button class="big" id="prev" aria-label="Previous show"><svg viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8 2-2L11 12l6.5-6z"/></svg></button>
+    <button class="big" id="prev" aria-label="Previous episode"><svg viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8 2-2L11 12l6.5-6z"/></svg></button>
     <div class="mid">
       <button class="big play" id="pp" aria-label="Play or pause"><svg viewBox="0 0 24 24" id="ppi"><path d="M8 5v14l11-7z"/></svg></button>
       <button class="big home" id="back" aria-label="Back to shows"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
     </div>
-    <button class="big" id="next" aria-label="Next show"><svg viewBox="0 0 24 24"><path d="M8.5 4 17 12l-8.5 8-2-2L13 12 6.5 5.9z"/></svg></button>
+    <button class="big" id="next" aria-label="Next episode"><svg viewBox="0 0 24 24"><path d="M8.5 4 17 12l-8.5 8-2-2L13 12 6.5 5.9z"/></svg></button>
   </div>
   <div id="seekbar" class="seekbar"><button id="seekback" aria-label="Back 10 seconds"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 12a11 11 0 1 1 0 12M7 4v8h8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">10</text></svg></button><div class="seektrack"><input id="seekrange" type="range" min="0" max="1" step="0.1" value="0" disabled aria-label="Skip to a different part of the video"><div class="seektimes"><span id="seekelapsed">0:00</span><span id="seektotal">0:00</span></div></div><button id="seekforward" aria-label="Forward 10 seconds"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M25 12a11 11 0 1 0 0 12M25 4v8h-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">10</text></svg></button></div>
   <div id="strip" class="strip"></div>
@@ -488,8 +488,21 @@ function goFull(){ const d = document.documentElement; if(!document.fullscreenEl
 $('ov').addEventListener('click', e => { if(e.target===$('ov')) { if($('ov').classList.contains('hide')) poke(); else $('ov').classList.add('hide'); } });
 $('player').addEventListener('click', e => { if(e.target===vid || e.target===$('spin')) poke(); });
 $('pp').onclick = () => { vid.paused ? vid.play().catch(()=>{}) : vid.pause(); poke(); };
-$('next').onclick = () => play(cur+1);
-$('prev').onclick = () => play(cur-1);
+// arrows step through episodes of the show he's watching; a movie has none, so they change movie
+async function stepEpisode(dir){
+  const a = allowed[cur];
+  if(a && a.type==='show' && ep){
+    try{
+      const eps = (await pms('/library/metadata/'+a.rk+'/allLeaves')).Metadata || [];
+      const k = eps.findIndex(e => e.ratingKey===ep.ratingKey);
+      if(eps.length > 1 && k >= 0){ const nx = eps[(k + dir + eps.length) % eps.length]; nx.viewOffset = 0; play(cur, nx); return; }
+      if(eps.length === 1){ poke(); return; }
+    }catch(e){}
+  }
+  play(cur+dir);
+}
+$('next').onclick = () => stepEpisode(1);
+$('prev').onclick = () => stepEpisode(-1);
 $('back').onclick = () => { report('stopped'); stopStream(); $('player').classList.remove('on'); renderHome(); };
 
 // volume: locked to the grown-up's level
