@@ -53,7 +53,8 @@ video{width:100%;height:100%;object-fit:contain;background:#000}
 .strip button{flex:none;width:96px;aspect-ratio:2/3;border-radius:14px;overflow:hidden;padding:0;scroll-snap-align:start;outline:4px solid transparent;background:var(--card)}
 .strip button.cur{outline-color:var(--sun)}
 .strip img{width:100%;height:100%;object-fit:cover}
-.ov{bottom:170px}
+#player.paused .ov{bottom:170px}
+#player:not(.paused) .strip{display:none}
 #done2{position:fixed;inset:0;z-index:8;background:var(--bg);display:none;place-items:center;text-align:center;font-size:30px;font-weight:800}
 #done2.on{display:grid}
 #spin{position:absolute;inset:0;display:none;place-items:center;font-size:22px}
@@ -172,9 +173,19 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
     <p class="muted">When time's up, BooTube shows "All done" until a grown-up unlocks it. 0 = no limit.</p>
     <div class="row"><input id="limit" type="number" min="0" max="600" step="5" style="width:110px"> minutes <button class="btn alt" id="resetday">Reset today's time</button></div>
 
+    <h2>Categories</h2>
+    <p class="muted">Pick the Plex categories he can watch, like Kids or Family. None picked = everything on his profile.</p>
+    <div id="cats" class="row"></div>
+
     <h2>Shows he can watch</h2>
     <p class="muted">Everything on the selected Plex profile is available (green border). Tap a show to hide it.</p>
     <div id="lib" class="lib"></div>
+
+    <div id="updbox" style="display:none">
+      <h2>App update</h2>
+      <p class="muted" id="ver"></p>
+      <button class="btn alt" id="upd">Check for update</button>
+    </div>
 
     <h2>Done</h2>
     <div class="row">
@@ -304,6 +315,7 @@ async function play(i, nextEp){
   $('player').classList.add('on'); $('spin').classList.add('on'); $('now').textContent = a.title;
   goFull();
   stopStream();
+  $('player').classList.remove('paused');
   renderStrip();
   try{
     if(!await ensureServer()) throw new Error('offline');
@@ -329,7 +341,7 @@ async function play(i, nextEp){
   }catch(e){
     $('spin').textContent = e.message==='offline' ? 'Can’t find the TV box' : 'Can’t play this one';
   }
-  poke();
+  $('ov').classList.add('hide');
 }
 function report(state){
   if(!ep || !server || !vid.duration) return;
@@ -350,9 +362,9 @@ vid.addEventListener('ended', async () => {
       const nx = eps[(k+1) % eps.length]; if(nx){ nx.viewOffset = 0; play(cur, nx); return; }
     }catch(e){}
   }
-  play(cur+1);
+  $('back').click();
 });
-function setIcon(){ $('ppi').innerHTML = vid.paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; }
+function setIcon(){ $('player').classList.toggle('paused', vid.paused && !$('spin').classList.contains('on')); $('ppi').innerHTML = vid.paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; }
 function poke(){ $('ov').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if(!vid.paused) $('ov').classList.add('hide'); }, 3500); }
 function goFull(){ const d = document.documentElement; if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(()=>{}); }
 
@@ -393,14 +405,6 @@ setInterval(() => {
     if(timeUp()){ vid.pause(); report('stopped'); stopStream(); $('player').classList.remove('on'); $('done2').classList.add('on'); }
   }
 }, 5000);
-
-// swipe left/right to change show
-let sx = null;
-$('player').addEventListener('touchstart', e => { sx = e.target.closest('#strip') ? null : e.touches[0].clientX; }, {passive:true});
-$('player').addEventListener('touchend', e => {
-  if(sx===null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
-  if(Math.abs(dx) > 90) play(dx < 0 ? cur+1 : cur-1);
-});
 
 // ---------- grown-up gate: hold lock 2s, then PIN (or a sum if no PIN yet) ----------
 let holdT = null, entry = '', answer = null;
@@ -466,7 +470,8 @@ $('reconnect').onclick = () => connect(+$('server').value);
 
 // everything the profile can see, minus anything the grown-up hid
 let everything = S.get('everything', []);
-function applyHidden(){ const h = new Set(S.get('hidden', [])); allowed = everything.filter(a => !h.has(a.rk)); S.set('allowed', allowed); }
+const inCats = a => { const c = S.get('cats', []); return !c.length || (a.genres||[]).some(g => c.includes(g)); };
+function applyHidden(){ const h = new Set(S.get('hidden', [])); allowed = everything.filter(a => inCats(a) && !h.has(a.rk)); S.set('allowed', allowed); }
 async function syncAll(){
   if(!await ensureServer()) return false;
   const secs = ((await pms('/library/sections')).Directory || []).filter(d => d.type==='show' || d.type==='movie');
@@ -479,11 +484,27 @@ async function syncAll(){
   everything = all; S.set('everything', all); applyHidden();
   return true;
 }
+function renderCats(){
+  const count = {}; everything.forEach(a => (a.genres||[]).forEach(g => { count[g] = (count[g]||0)+1; }));
+  const c = S.get('cats', []);
+  const names = Object.keys(count).sort();
+  $('cats').innerHTML = names.length ? names.map(g => `<button class="btn ${c.includes(g)?'':'alt'}" data-g="${esc(g)}">${esc(g)} (${count[g]})</button>`).join('') : '<span class="muted">No categories found.</span>';
+}
+function renderLib(){
+  const h = new Set(S.get('hidden', []));
+  const rows = everything.map((m,i) => ({m,i})).filter(x => inCats(x.m));
+  $('lib').innerHTML = rows.length ? rows.map(({m,i}) => `<button class="pick ${h.has(m.rk)?'':'yes'}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found.</p>';
+}
+$('cats').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  let c = S.get('cats', []); const g = b.dataset.g;
+  c = c.includes(g) ? c.filter(x => x !== g) : c.concat(g);
+  S.set('cats', c); applyHidden(); renderCats(); renderLib();
+});
 async function loadSections(){
   $('lib').innerHTML = '<p class="muted">Loading…</p>';
   await syncAll();
-  const h = new Set(S.get('hidden', []));
-  $('lib').innerHTML = everything.length ? everything.map((m,i) => `<button class="pick ${h.has(m.rk)?'':'yes'}" data-i="${i}"><img loading="lazy" alt="" src="${esc(art(m.thumb,200,300))}"><span>${esc(m.title)}</span></button>`).join('') : '<p class="muted">Nothing found on this profile.</p>';
+  renderCats(); renderLib();
 }
 $('lib').addEventListener('click', e => {
   const b = e.target.closest('.pick'); if(!b) return;
@@ -513,7 +534,7 @@ $('useprofile').onclick = async () => {
     if(!r.ok) throw new Error(r.status===403 || r.status===401 ? 'wrong or missing profile PIN' : 'Plex said '+r.status);
     const j = await r.json(); if(!j.authToken) throw new Error('no login returned');
     S.set('ptoken', j.authToken); S.set('pname', u.title); $('ppin').value = '';
-    S.del('server'); server = null; S.set('hidden', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
+    S.del('server'); server = null; S.set('hidden', []); S.set('cats', []); everything = []; allowed = []; S.set('everything', []); S.set('allowed', []);
     openParent();
   }catch(e){ msg('Could not switch: '+e.message); }
 };
@@ -526,6 +547,25 @@ if(native){ $('pinapp').style.display = ''; $('pinapp').onclick = () => { render
 $('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
 $('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
 $('resetday').onclick = () => { S.set('used', {day:today(), sec:0}); msg('Today’s time reset.'); };
+
+// in-app update (Android app only)
+if(native){
+  $('updbox').style.display = '';
+  let v = '?', apk = null; try{ v = native.version(); }catch(e){}
+  $('ver').textContent = 'Version ' + v;
+  window.btUpdate = t => { $('ver').textContent = t; };
+  $('upd').onclick = async () => {
+    if(apk){ try{ native.update(apk); }catch(e){} return; }
+    $('ver').textContent = 'Checking…';
+    try{
+      const r = await fetch('https://api.github.com/repos/Willy-nz/BooTube/releases/latest', {headers:{Accept:'application/vnd.github+json'}});
+      const j = await r.json(); const latest = String(j.tag_name||'').replace(/^v/, '');
+      const a = (j.assets||[]).find(x => String(x.name).endsWith('.apk'));
+      if(latest && a && latest !== v){ apk = a.browser_download_url; $('ver').textContent = 'Version '+latest+' is ready (you have '+v+').'; $('upd').textContent = 'Install update'; }
+      else $('ver').textContent = 'Version '+v+' is the latest.';
+    }catch(e){ $('ver').textContent = 'Could not check for updates.'; }
+  };
+}
 
 // Android back button: go to the shows screen instead of closing the app
 history.pushState({bt:1}, '');

@@ -1,6 +1,15 @@
 package nz.willy.bootube;
 
 import android.app.Activity;
+import android.app.PendingIntent;
+import android.content.Intent;
+import android.content.pm.PackageInstaller;
+import android.os.Build;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONObject;
 import android.os.Bundle;
 import android.view.KeyEvent;
 import android.view.View;
@@ -42,7 +51,59 @@ public class MainActivity extends Activity {
 
     class Bridge {
         @JavascriptInterface public void parent(boolean on) { grownUp = on; }
+        @JavascriptInterface public String version() {
+            try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; } catch (Exception e) { return "?"; }
+        }
+        @JavascriptInterface public void update(String url) {
+            // only ever install BooTube's own releases, and only from the grown-up settings
+            if (!grownUp || url == null || !url.startsWith("https://github.com/Willy-nz/BooTube/releases/download/")) return;
+            new Thread(() -> download(url)).start();
+        }
         @JavascriptInterface public void pin() { runOnUiThread(() -> { try { startLockTask(); } catch (Exception e) { } }); }
+    }
+
+    private void tell(String msg) {
+        runOnUiThread(() -> web.evaluateJavascript("window.btUpdate&&window.btUpdate(" + JSONObject.quote(msg) + ")", null));
+    }
+
+    private void download(String url) {
+        try {
+            tell("Downloading update…");
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(true);
+            long total = c.getContentLengthLong();
+            PackageInstaller pi = getPackageManager().getPackageInstaller();
+            int id = pi.createSession(new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL));
+            PackageInstaller.Session ses = pi.openSession(id);
+            try (InputStream in = c.getInputStream(); OutputStream out = ses.openWrite("bootube", 0, -1)) {
+                byte[] buf = new byte[65536]; long done = 0; int n, last = -1;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n); done += n;
+                    int pct = total > 0 ? (int) (done * 100 / total) : -1;
+                    if (pct != last && pct % 10 == 0) { last = pct; tell("Downloading update… " + pct + "%"); }
+                }
+                ses.fsync(out);
+            }
+            Intent back = new Intent(this, MainActivity.class).setAction("nz.willy.bootube.INSTALL");
+            int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+            ses.commit(PendingIntent.getActivity(this, 1, back, flags).getIntentSender());
+            ses.close();
+            tell("Downloaded. Android will ask you to confirm.");
+        } catch (Exception e) {
+            tell("Update failed: " + e.getMessage());
+        }
+    }
+
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        if (!"nz.willy.bootube.INSTALL".equals(i.getAction())) return;
+        int st = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
+        if (st == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT);
+            if (confirm != null) startActivity(confirm);
+        } else if (st != PackageInstaller.STATUS_SUCCESS) {
+            tell("Update didn't install: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+        }
     }
 
     private void hideBars() {
