@@ -179,12 +179,13 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
     <h2>Done</h2>
     <div class="row">
       <button class="btn" id="done">Back to BooTube</button>
+      <button class="btn" id="pinapp" style="display:none">Back and lock phone to BooTube</button>
       <button class="btn alt" id="signout">Sign out of Plex</button>
     </div>
   </div>
 </section>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/hls.js/1.5.13/hls.min.js"></script>
+<script src="hls.min.js"></script>
 <script>
 {
 const $ = id => document.getElementById(id);
@@ -203,7 +204,8 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const hdr = tok => { const h = {'Accept':'application/json','X-Plex-Product':PRODUCT,'X-Plex-Client-Identifier':cid,'X-Plex-Platform':'Chrome','X-Plex-Device':'Android'}; if(tok) h['X-Plex-Token']=tok; return h; };
 const msg = t => { $('msg').textContent = t || ''; };
 
-function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id===id)); }
+const native = window.BooTubeNative;
+function show(id){ document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id===id)); try{ if(native) native.parent(id==='parent'); }catch(e){} }
 
 // ---------- plex.tv sign in (PIN flow) ----------
 async function startSignIn(){
@@ -520,6 +522,7 @@ $('savepin').onclick = () => { const p = $('newpin').value.trim(); if(!/^\d{4}$/
 $('signin').onclick = () => startSignIn().catch(e => msg('Problem: '+e.message));
 $('signout').onclick = () => { ['token','ptoken','pname','server','everything','allowed','hidden'].forEach(S.del); everything = []; allowed = []; server = null; openParent(); };
 $('done').onclick = renderHome;
+if(native){ $('pinapp').style.display = ''; $('pinapp').onclick = () => { renderHome(); try{ native.pin(); }catch(e){} }; }
 $('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
 $('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
 $('resetday').onclick = () => { S.set('used', {day:today(), sec:0}); msg('Today’s time reset.'); };
