@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.PendingIntent;
 import android.content.Intent;
 import android.content.pm.PackageInstaller;
+import android.net.Uri;
 import android.os.Build;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -25,7 +26,8 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     private static final String HOME = "https://appassets.androidplatform.net/index.html";
     private WebView web;
-    private volatile boolean grownUp = false;   // true while the grown-up settings are open
+    private volatile boolean grownUp = false;
+    private volatile String lastUrl = null;     // the update being installed, for the browser fallback   // true while the grown-up settings are open
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -57,6 +59,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void update(String url) {
             // only ever install BooTube's own releases, and only from the grown-up settings
             if (!grownUp || url == null || !url.startsWith("https://github.com/Willy-nz/BooTube/releases/download/")) return;
+            lastUrl = url;
             new Thread(() -> download(url)).start();
         }
         @JavascriptInterface public void pin() { runOnUiThread(() -> { try { startLockTask(); } catch (Exception e) { } }); }
@@ -90,7 +93,8 @@ public class MainActivity extends Activity {
             ses.close();
             tell("Downloaded. Android will ask you to confirm.");
         } catch (Exception e) {
-            tell("Update failed: " + e.getMessage());
+            tell("Update failed (" + e.getMessage() + "). Opening the download in your browser instead.");
+            try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e2) { }
         }
     }
 
@@ -102,7 +106,10 @@ public class MainActivity extends Activity {
             Intent confirm = (Intent) i.getParcelableExtra(Intent.EXTRA_INTENT);
             if (confirm != null) startActivity(confirm);
         } else if (st != PackageInstaller.STATUS_SUCCESS) {
-            tell("Update didn't install: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
+            // Some phones block an app from updating itself. Hand the download to the browser instead.
+            tell("This phone won't let BooTube update itself. Opening the download in your browser instead: open the file when it finishes.");
+            try { if (lastUrl != null) startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(lastUrl))); }
+            catch (Exception e) { tell("Update didn't install: " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)); }
         }
     }
 
