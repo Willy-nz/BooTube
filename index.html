@@ -81,7 +81,22 @@ input,select{font:inherit;font-size:18px;padding:10px 12px;border-radius:12px;bo
 /* BooTube visual refresh */
 :root{--bg:#19243b;--card:#293952;--ink:#fff8e9;--sun:#ffd078;--coral:#ff997b;--mint:#a6e7ca}
 html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;padding:20px clamp(18px,4vw,54px) 24px}.top{margin-bottom:22px}.logo{display:flex;align-items:center;font-weight:900;letter-spacing:-2px;font-size:36px}.logo b{color:var(--sun)}.logo svg{width:48px;height:48px;margin-right:8px}#lock{opacity:1;background:var(--card);width:48px;height:48px}#lock svg{width:21px;height:21px}.welcome{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 0 24px;padding:18px 24px;background:var(--card);border-radius:24px}.welcome h1{font-size:clamp(26px,5vw,42px);letter-spacing:-1.5px;line-height:1.1;margin:0 0 6px}.welcome p{color:#d4ddec;font-size:15px}.welcome svg{width:90px;height:80px;flex:none}.shelf-title{font-size:20px;margin:0 0 14px}.grid{grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:clamp(14px,2vw,24px)}.tile{border-radius:20px;box-shadow:none;outline:2px solid #ffffff13}.tile span{font-weight:700;text-align:left;font-size:14px;padding:30px 12px 12px;background:linear-gradient(transparent,#101725f2)}.tile:after{content:'▶';position:absolute;top:10px;right:10px;display:grid;place-items:center;background:#fff8e9;color:#19243b;border-radius:50%;width:32px;height:32px;font-size:13px}.empty{grid-column:1/-1;background:var(--card);border-radius:24px;padding:32px 16px}button:focus-visible{outline:3px solid var(--sun);outline-offset:4px}#parent{padding:24px;max-width:780px}#parent h2{border-top:1px solid #ffffff20;padding-top:20px;margin-top:28px}.btn{border-radius:14px}input,select{max-width:100%;background:#10192b;border-color:#41506b}.big{width:clamp(54px,10vw,88px);height:clamp(54px,10vw,88px);box-shadow:none}.big.play{width:clamp(70px,13vw,108px);height:clamp(70px,13vw,108px)}.big svg{width:45%;height:45%}.mid{gap:12px}.strip button{width:72px}.ov{bottom:132px}#now,#spin{pointer-events:none}@media(min-width:750px){.grid{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}}@media(max-height:480px) and (orientation:landscape){.welcome{padding:10px 18px;margin-bottom:16px}.welcome svg{height:56px;width:70px}.welcome h1{font-size:26px}.top{margin-bottom:12px}.strip button{width:54px}.ov{bottom:100px}.mid{gap:8px}.big.home{width:50px;height:50px}.pad{grid-template-columns:repeat(3,58px);gap:5px}.pad button{height:42px;font-size:22px}#pinbox{gap:4px}#pindots{min-height:25px;font-size:24px}}
-.welcome svg{width:clamp(100px,24vw,166px);height:auto;max-height:142px}.welcome{overflow:hidden}@media(max-height:480px) and (orientation:landscape){.welcome svg{width:92px;max-height:68px}}</style>
+.welcome svg{width:clamp(100px,24vw,166px);height:auto;max-height:142px}.welcome{overflow:hidden}@media(max-height:480px) and (orientation:landscape){.welcome svg{width:92px;max-height:68px}}
+/* grown-up lock: labelled pill that fills while held */
+#lock{display:flex;align-items:center;gap:8px;width:auto;height:auto;min-height:48px;padding:8px 14px;border-radius:24px;color:#fff;font-size:14px;line-height:1.15;text-align:left;opacity:1;background:linear-gradient(90deg,var(--sun),var(--sun)) no-repeat left/0% 100%,var(--card);transition:background-size .15s}
+#lock.holding{background-size:100% 100%,auto;color:#1b1440;transition:background-size 2s linear}
+#lock.holding svg{fill:#1b1440}
+#lock svg{flex:none}
+/* getting-ready screen */
+#spin{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-size:24px;font-weight:800;text-align:center;padding:20px;background:radial-gradient(circle at 50% 40%,#3a2f8f,var(--bg) 70%)}
+#spin.on{display:flex}
+#spinimg{height:min(46vh,300px);aspect-ratio:2/3;object-fit:cover;border-radius:22px;border:5px solid #fff;box-shadow:0 10px 0 rgba(0,0,0,.35);animation:bob 1.6s ease-in-out infinite}
+.dots{display:flex;gap:12px}.dots i{width:18px;height:18px;border-radius:50%;background:var(--sun);animation:hop .9s ease-in-out infinite}
+.dots i:nth-child(2){background:var(--coral);animation-delay:.15s}.dots i:nth-child(3){background:var(--mint);animation-delay:.3s}
+#spin.err .dots{display:none}#spin.err #spinimg{animation:none;filter:grayscale(1);opacity:.6}
+@keyframes bob{50%{transform:translateY(-12px) rotate(-2deg)}}@keyframes hop{50%{transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){#spinimg,.dots i{animation:none}}
+</style>
 </head>
 <body>
 
@@ -89,7 +104,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 <section id="home" class="screen">
   <div class="top">
     <div class="logo"><svg viewBox="0 0 100 100" role="img" aria-label="Kobe the Japanese spitz"><path fill="#dce5ed" d="M21 44 18 9Q19 4 24 8L42 24H58L76 8Q81 4 82 9L79 44Z"/><path fill="#e7b8bb" d="M24 15 36 30 26 35ZM76 15 64 30 74 35Z"/><path fill="#fffdf8" d="M50 19Q66 18 76 33L88 48 80 50 94 66 82 65 85 77 71 75 64 88 57 83 50 94 43 83 36 88 29 75 15 77 18 65 6 66 20 50 12 48 24 33Q34 18 50 19Z"/><path fill="#e3eaf0" d="M25 66Q50 84 75 66L64 81 57 77 50 88 43 77 36 81Z"/><ellipse cx="35" cy="47" rx="5" ry="6" fill="#19243b"/><ellipse cx="65" cy="47" rx="5" ry="6" fill="#19243b"/><circle cx="33.5" cy="45" r="1.6" fill="white"/><circle cx="63.5" cy="45" r="1.6" fill="white"/><path fill="#19243b" d="M43 55Q50 51 57 55Q58 59 50 63Q42 59 43 55Z"/><path d="M38 64Q44 72 50 65Q56 72 62 64" fill="none" stroke="#19243b" stroke-width="3" stroke-linecap="round"/><path fill="#ed929f" d="M46 69Q50 72 54 69V74Q50 80 46 74Z"/></svg>Boo<b>Tube</b></div>
-    <button id="lock" aria-label="Grown-ups (hold)"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg></button>
+    <button id="lock" aria-label="Grown-ups (hold)"><svg viewBox="0 0 24 24" fill="#fff"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 0 1 6 0v3H9z"/></svg><span>Grown-ups<br>press and hold</span></button>
   </div>
   <div class="welcome"><div><h1>Watch with Kobe!</h1><p>Pick a show and make yourself comfy.</p></div><svg viewBox="0 0 180 150" role="img" aria-label="Kobe the Japanese spitz" xmlns="http://www.w3.org/2000/svg">
 <ellipse cx="91" cy="140" rx="62" ry="6" fill="#101a2b" opacity=".25"/>
@@ -118,7 +133,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 <!-- PLAYER -->
 <div id="player">
   <video id="vid" playsinline></video>
-  <div id="spin">Loading…</div>
+  <div id="spin"><img id="spinimg" alt=""><div class="dots"><i></i><i></i><i></i></div><div id="spint"></div></div>
   <div id="now"></div>
   <div id="ov" class="ov">
     <button class="big" id="prev" aria-label="Previous show"><svg viewBox="0 0 24 24"><path d="M15.5 4 7 12l8.5 8 2-2L11 12l6.5-6z"/></svg></button>
@@ -131,7 +146,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
   <div id="strip" class="strip"></div>
 </div>
 
-<div id="done2"><div>All done for today!<br><span class="muted" style="font-size:18px">Time for something else.</span></div></div>
+<div id="done2"><div>All done for today!<br><span class="muted" style="font-size:18px">Time for something else.</span><br><span class="muted" style="font-size:14px">Grown-ups: press and hold anywhere</span></div></div>
 
 <!-- GROWN-UP CHECK -->
 <div id="pinbox">
@@ -293,6 +308,7 @@ $('grid').addEventListener('click', e => { const b = e.target.closest('.tile'); 
 
 // ---------- player ----------
 const vid = $('vid'); let hls = null, cur = -1, ep = null, sess = '', tick = null, hideT = null;
+function spinMsg(t, ok){ $('spint').textContent = t; $('spin').classList.toggle('err', !ok); }
 function stopStream(){
   clearInterval(tick);
   if(hls){ hls.destroy(); hls = null; }
@@ -312,7 +328,7 @@ async function play(i, nextEp){
   cur = (i + allowed.length) % allowed.length;
   const a = allowed[cur];
   const pc = S.get('plays', {}); pc[a.rk] = (pc[a.rk]||0)+1; S.set('plays', pc);
-  $('player').classList.add('on'); $('spin').classList.add('on'); $('now').textContent = a.title;
+  $('player').classList.add('on'); $('spinimg').src = art(a.thumb,300,450); spinMsg('Getting ready…', true); $('spin').classList.add('on'); $('now').textContent = a.title;
   goFull();
   stopStream();
   $('player').classList.remove('paused');
@@ -332,14 +348,13 @@ async function play(i, nextEp){
     const url = server.uri+'/video/:/transcode/universal/start.m3u8?'+q;
     if(window.Hls && Hls.isSupported()){
       hls = new Hls(); hls.loadSource(url); hls.attachMedia(vid);
-      hls.on(Hls.Events.ERROR, (_, d) => { if(d.fatal){ $('spin').textContent = 'Can’t play this one'; $('spin').classList.add('on'); } });
+      hls.on(Hls.Events.ERROR, (_, d) => { if(d.fatal){ spinMsg('Can’t play this one'); $('spin').classList.add('on'); } });
     } else { vid.src = url; }
-    $('spin').textContent = 'Loading…';
     vid.addEventListener('loadedmetadata', () => { if(ep && ep.viewOffset) vid.currentTime = ep.viewOffset/1000; }, {once:true});
     vid.play().catch(()=>{});
     tick = setInterval(report, 10000);
   }catch(e){
-    $('spin').textContent = e.message==='offline' ? 'Can’t find the TV box' : 'Can’t play this one';
+    spinMsg(e.message==='offline' ? 'Can’t find the TV box' : 'Can’t play this one');
   }
   $('ov').classList.add('hide');
 }
@@ -409,8 +424,8 @@ setInterval(() => {
 // ---------- grown-up gate: hold lock 2s, then PIN (or a sum if no PIN yet) ----------
 let holdT = null, entry = '', answer = null;
 const lock = $('lock');
-const startHold = e => { e.preventDefault(); holdT = setTimeout(openGate, 2000); };
-const endHold = () => clearTimeout(holdT);
+const startHold = e => { e.preventDefault(); lock.classList.add('holding'); holdT = setTimeout(() => { lock.classList.remove('holding'); openGate(); }, 2000); };
+const endHold = () => { clearTimeout(holdT); lock.classList.remove('holding'); };
 lock.addEventListener('touchstart', startHold); lock.addEventListener('mousedown', startHold);
 ['touchend','touchcancel','mouseup','mouseleave'].forEach(ev => lock.addEventListener(ev, endHold));
 lock.addEventListener('contextmenu', e => e.preventDefault());
