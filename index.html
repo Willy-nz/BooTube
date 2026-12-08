@@ -120,6 +120,13 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 .pz.won{gap:0}.pz.won .pc{border-radius:0}
 #win{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:18px;pointer-events:none;font-size:34px;font-weight:800;text-shadow:0 3px 8px #000;animation:hop .9s ease-in-out 3}
 #gbar .hint{height:72px;aspect-ratio:2/3;border-radius:8px;object-fit:cover;border:3px solid #fff}
+
+.tile.game .art{position:absolute;inset:0;display:grid;place-items:center;padding:10px 10px 44px}
+.tile.game .art svg{width:100%;height:100%}
+#lines{position:absolute;inset:0;pointer-events:none;mix-blend-mode:multiply;display:grid;place-items:center;padding:12px}
+#lines svg{width:100%;height:100%}
+#ggrid{display:flex;overflow-x:auto;scroll-snap-type:x proximity;padding:4px 2px 8px}
+#ggrid .tile{flex:none;width:138px;scroll-snap-align:start}
 </style>
 </head>
 <body>
@@ -151,10 +158,8 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 <path d="M78 92Q83 95 88 92V97Q83 105 78 97Z" fill="#e996a0"/>
 <ellipse cx="49" cy="81" rx="6" ry="3.5" fill="#f4c9c6" opacity=".7"/><ellipse cx="117" cy="81" rx="6" ry="3.5" fill="#f4c9c6" opacity=".7"/>
 <path d="M70 110Q83 117 96 110" stroke="#ffd078" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="83" cy="116" r="7" fill="#ffd078" stroke="#d6a449" stroke-width="1.5"/><path d="M80 113V119M80 116L86 112M80 116L86 120" stroke="#19243b" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-</svg></div><h2 class="shelf-title">Your shows</h2><div id="gamesrow" class="gamesrow" style="display:none">
-    <button class="gbtn" id="gpaint"><svg viewBox="0 0 24 24"><rect x="13.5" y="1.5" width="5" height="13" rx="2.5" transform="rotate(40 16 8)" fill="#1b1440"/><circle cx="7" cy="17.5" r="4.5" fill="#ff5a36"/></svg><span>Paint</span></button>
-    <button class="gbtn" id="gpuzzle"><svg viewBox="0 0 24 24" fill="#1b1440"><rect x="2" y="2" width="9" height="9" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2"/><rect x="2" y="13" width="9" height="9" rx="2"/><rect x="14.5" y="14.5" width="9" height="9" rx="2" transform="rotate(12 19 19)" fill="#ff5a36"/></svg><span>Puzzle</span></button>
-  </div>
+</svg></div><div id="gamesrow" style="display:none"><h2 class="shelf-title">Games</h2><div id="ggrid" class="grid" style="margin-bottom:26px"></div></div>
+  <h2 class="shelf-title">Your shows</h2>
   <div id="grid" class="grid"></div>
 </section>
 
@@ -342,6 +347,7 @@ let allowed = S.get('allowed', []);   // [{rk,title,thumb,type}]
 function renderHome(){
   show('home');
   $('gamesrow').style.display = S.get('games', true) ? '' : 'none';
+  renderGames();
   const g = $('grid');
   if(!allowed.length){ g.innerHTML = '<div class="empty">No shows yet.<br><span class="muted">Hold the lock to set up.</span></div>'; return; }
   const pc = S.get('plays', {});
@@ -479,17 +485,40 @@ function openGame(title, act){
 function closeGame(){ $('game').classList.remove('on'); $('gbody').innerHTML = ''; $('gbar').innerHTML = ''; }
 $('ghome').onclick = closeGame;
 
+// dinosaur colouring pages: simple shapes, drawn twice so only the outside edge shows as a line
+const DINOS = [
+  {name:'T-rex', bg:'#ffb86b', fill:'#5fbf5a', shapes:'<ellipse cx="160" cy="175" rx="55" ry="72" transform="rotate(-18 160 175)"/><ellipse cx="100" cy="78" rx="56" ry="34"/><path d="M190 205Q250 240 288 205Q262 268 178 240Z"/><ellipse cx="155" cy="234" rx="40" ry="16"/><rect x="118" y="228" width="28" height="50" rx="10"/><rect x="164" y="228" width="28" height="50" rx="10"/><ellipse cx="124" cy="278" rx="24" ry="10"/><ellipse cx="170" cy="278" rx="24" ry="10"/><path d="M112 150l-30 12 6 12 30-10z"/>',
+   details:'<circle cx="92" cy="66" r="6" fill="#111"/><circle cx="54" cy="70" r="2.5" fill="#111"/><path d="M52 92l8 8 8-8 8 8 8-8 8 8 8-8 8 8 8-8"/>'},
+  {name:'Long neck', bg:'#8fd3ff', fill:'#7fd6a8', shapes:'<ellipse cx="160" cy="195" rx="78" ry="46"/><path d="M92 185Q62 115 78 58L108 60Q98 118 132 170Z"/><ellipse cx="86" cy="50" rx="30" ry="19"/><path d="M225 185Q272 190 290 150Q272 222 212 220Z"/><rect x="108" y="222" width="26" height="54" rx="10"/><rect x="182" y="222" width="26" height="54" rx="10"/>',
+   details:'<circle cx="76" cy="45" r="4" fill="#111"/><path d="M66 58q10 7 22 2"/><circle cx="140" cy="182" r="9"/><circle cx="172" cy="172" r="11"/><circle cx="198" cy="192" r="8"/>'},
+  {name:'Spiky', bg:'#c8a6ff', fill:'#ffd21f', shapes:'<ellipse cx="155" cy="190" rx="88" ry="46"/><ellipse cx="50" cy="208" rx="30" ry="18"/><path d="M228 182Q276 176 293 148Q284 218 222 214Z"/><rect x="100" y="220" width="26" height="52" rx="10"/><rect x="186" y="220" width="26" height="52" rx="10"/><path d="M88 158l16-42 18 36z"/><path d="M124 148l26-56 26 56z"/><path d="M178 150l20-44 20 50z"/>',
+   details:'<circle cx="40" cy="203" r="4" fill="#111"/><path d="M30 216q8 5 18 1"/>'},
+  {name:'Three horns', bg:'#ff9fb5', fill:'#6fb7ff', shapes:'<ellipse cx="180" cy="192" rx="80" ry="46"/><ellipse cx="108" cy="158" rx="32" ry="52"/><ellipse cx="72" cy="190" rx="44" ry="32"/><path d="M58 168l-16-52 34 44z"/><path d="M86 160l0-56 22 54z"/><path d="M36 186l-20-26 30 14z"/><path d="M248 188Q282 190 294 166Q286 222 240 216Z"/><rect x="128" y="222" width="26" height="52" rx="10"/><rect x="208" y="222" width="26" height="52" rx="10"/>',
+   details:'<circle cx="64" cy="186" r="5" fill="#111"/><path d="M40 204q10 8 24 3"/><path d="M96 120q22 34 8 80"/>'}
+];
+const dinoSVG = (d, fill) => `<svg viewBox="0 0 300 300" role="img" aria-label="${esc(d.name)} dinosaur"><g fill="none" stroke="#111" stroke-width="13" stroke-linejoin="round">${d.shapes}</g><g fill="${fill}">${d.shapes}</g><g fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${d.details}</g></svg>`;
+const GAMES = [
+  {name:'Paint', bg:'#fff', art:'<svg viewBox="0 0 100 100"><path d="M12 70Q30 20 50 55T90 30" fill="none" stroke="#2f8fe8" stroke-width="9" stroke-linecap="round"/><path d="M15 88Q40 70 60 86T90 78" fill="none" stroke="#e6392e" stroke-width="9" stroke-linecap="round"/><circle cx="26" cy="24" r="11" fill="#ffd21f"/></svg>', go:() => openPaint(-1)},
+  ...DINOS.map((d,i) => ({name:d.name, bg:d.bg, art:dinoSVG(d, d.fill), go:() => openPaint(i)})),
+  {name:'Puzzle', bg:'#3ee0b0', art:'<svg viewBox="0 0 100 100" fill="#1b1440"><rect x="8" y="8" width="38" height="38" rx="8"/><rect x="54" y="8" width="38" height="38" rx="8"/><rect x="8" y="54" width="38" height="38" rx="8"/><rect x="58" y="58" width="38" height="38" rx="8" transform="rotate(12 77 77)" fill="#ff5a36"/></svg>', go:() => openPuzzle()}
+];
+function renderGames(){
+  $('ggrid').innerHTML = GAMES.map((g,i) => `<button class="tile game" data-g="${i}" style="background:${g.bg}"><div class="art">${g.art}</div><span>${esc(g.name)}</span></button>`).join('');
+}
+$('ggrid').addEventListener('click', e => { const b = e.target.closest('.tile'); if(b) GAMES[+b.dataset.g].go(); });
+
 // painting
 const COLORS = ['#e6392e','#ff8a1f','#ffd21f','#3cbf4a','#2f8fe8','#8b4fd9','#ff6fb1','#7a4a25','#111111','#ffffff'];
-const STAMPS = ['⭐','❤️','🐾','🌈','🦋','🌸'];
+const STAMPS = ['🦖','🦕','⭐','❤️','🐾','🌈','🦋','🌸'];
 let brush = {color:COLORS[4], stamp:null}, cv = null, ctx = null;
 function paintBar(){
   $('gbar').innerHTML = COLORS.map((c,i) => `<button class="blob ${!brush.stamp && brush.color===c?'pick':''}" data-c="${i}" style="background:${c}" aria-label="Colour"></button>`).join('')
     + STAMPS.map((t,i) => `<button class="stamp ${brush.stamp===t?'pick':''}" data-s="${i}">${t}</button>`).join('');
 }
-function openPaint(){
-  if(!openGame('Paint', 'New page')) return;
-  $('gbody').innerHTML = '<canvas id="cv"></canvas>';
+function openPaint(di){
+  const d = DINOS[di];
+  if(!openGame('Paint', d ? 'Start again' : 'New page')) return;
+  $('gbody').innerHTML = '<canvas id="cv"></canvas>' + (d ? '<div id="lines">'+dinoSVG(d, '#fff')+'</div>' : '');
   cv = $('cv'); ctx = cv.getContext('2d');
   const size = () => {
     const d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth*d), h = Math.round(cv.clientHeight*d);
@@ -555,11 +584,9 @@ $('gbar').addEventListener('click', e => {
   else if(b.dataset.n){ S.set('pzn', +b.dataset.n); newPuzzle(); }
 });
 $('gact').onclick = () => {
-  if($('gtitle').textContent === 'Paint'){ if(ctx){ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } }
+  if(cv && cv.isConnected){ if(ctx){ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } }
   else newPuzzle();
 };
-$('gpaint').onclick = openPaint;
-$('gpuzzle').onclick = openPuzzle;
 window.btBack = () => { if($('game').classList.contains('on')) closeGame(); else if($('player').classList.contains('on')) $('back').click(); };
 
 // ---------- grown-up gate: hold lock 2s, then PIN (or a sum if no PIN yet) ----------
