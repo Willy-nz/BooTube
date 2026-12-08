@@ -53,8 +53,8 @@ video{width:100%;height:100%;object-fit:contain;background:#000}
 .strip button{flex:none;width:96px;aspect-ratio:2/3;border-radius:14px;overflow:hidden;padding:0;scroll-snap-align:start;outline:4px solid transparent;background:var(--card)}
 .strip button.cur{outline-color:var(--sun)}
 .strip img{width:100%;height:100%;object-fit:cover}
-#player.paused .ov{bottom:170px}
-#player:not(.paused) .strip{display:none}
+.ov{bottom:170px}
+.ov.hide ~ .strip{display:none}
 #done2{position:fixed;inset:0;z-index:8;background:var(--bg);display:none;place-items:center;text-align:center;font-size:30px;font-weight:800}
 #done2.on{display:grid}
 #spin{position:absolute;inset:0;display:none;place-items:center;font-size:22px}
@@ -430,7 +430,7 @@ vid.addEventListener('ended', async () => {
   $('back').click();
 });
 function setIcon(){ $('player').classList.toggle('paused', vid.paused && !$('spin').classList.contains('on')); $('ppi').innerHTML = vid.paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; }
-function poke(){ $('ov').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if(!vid.paused) $('ov').classList.add('hide'); }, 3500); }
+function poke(){ $('ov').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if(!vid.paused) $('ov').classList.add('hide'); }, 5000); }
 function goFull(){ const d = document.documentElement; if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(()=>{}); }
 
 $('ov').addEventListener('click', e => { if(e.target===$('ov')) { if($('ov').classList.contains('hide')) poke(); else $('ov').classList.add('hide'); } });
@@ -457,6 +457,7 @@ function renderStrip(){
   $('strip').innerHTML = recommend().map(({a,i}) => `<button data-i="${i}"><img alt="${esc(a.title)}" src="${esc(art(a.thumb,200,300))}"></button>`).join('');
   $('strip').scrollLeft = 0;
 }
+['scroll','touchstart','touchmove'].forEach(ev => $('strip').addEventListener(ev, () => poke(), {passive:true}));
 $('strip').addEventListener('click', e => { const b = e.target.closest('button'); if(b){ play(+b.dataset.i); } });
 
 // daily watching time
