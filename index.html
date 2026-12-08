@@ -129,6 +129,22 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 #ggrid .tile{flex:none;width:138px;scroll-snap-align:start}
 /* Illustrated game cards */
 .tile.game .art{padding:9px 8px 32px}.tile.game:after{display:none}.tile.game span{background:#243449;color:#fff8e9;text-align:center;padding:9px 4px;font-size:14px}.tile.game{aspect-ratio:1/1.13;border-radius:20px}.blob{border:3px solid #ffffff70}.blob.pick,.stamp.pick{outline:2px solid var(--sun);outline-offset:2px;transform:scale(1.08)}#gbar{padding:12px 5px 6px}.pc{border-radius:8px}.pz{gap:3px}
+/* Preschool picture matching puzzles */
+.puzzleplay{display:flex;gap:16px;align-items:center;justify-content:center;width:100%;height:100%;min-height:0;container-type:size}
+.puzzleboard{position:relative;width:min(50%,calc(100cqh * 1.05));aspect-ratio:1;max-height:100%;flex:none}
+.puzzleboard .pz{width:100%;height:100%;max-height:none;aspect-ratio:1;grid-template-columns:repeat(var(--cols),1fr);grid-template-rows:repeat(var(--rows),1fr);gap:4px;background:#101a2b;border:4px solid #f8e7be;border-radius:14px;overflow:hidden}
+.pc.target{opacity:.32;outline:2px dashed #fff;outline-offset:-4px;min-width:0}
+.pc.target.placed{opacity:1;outline:none}
+.puzzletray{width:min(44%,440px);display:flex;flex-direction:column;align-items:center;gap:8px;max-height:100%;min-height:0}
+.puzzleprompt{font-size:clamp(12px,2.8vw,19px);font-weight:700;text-align:center}
+.puzzlepieces{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));width:min(100%,65cqh);aspect-ratio:1;gap:6px;min-height:0}
+.pc.loose{min-width:0;min-height:0;outline:2px solid #ffffff50;outline-offset:-2px;touch-action:manipulation}
+.pc.loose.sel{outline:4px solid #ffd078;outline-offset:-4px;transform:scale(.96)}
+.pc.loose[hidden]{visibility:hidden;display:block}
+.puzzlestars{font-size:clamp(13px,3vw,24px);color:#ffd078;text-align:center;line-height:1.1}
+.puzzlewin{position:absolute;inset:auto 4px 4px;display:grid;gap:5px;justify-items:center;padding:8px;background:#19243be8;color:#ffd078;font-weight:800;border-radius:12px;text-align:center}
+.tryagain{animation:puzzleShake .25s ease-in-out}@keyframes puzzleShake{25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+@media(orientation:portrait){.puzzleplay{flex-direction:column;gap:8px}.puzzleboard{width:min(85%,48cqh);max-height:48%}.puzzletray{width:90%;max-height:48%}.puzzlepieces{width:min(72%,33cqh);flex-shrink:1}}
 </style>
 </head>
 <body>
@@ -573,38 +589,57 @@ addEventListener('resize', () => { if(cv && cv.isConnected && cv._size) cv._size
 
 // puzzle: tap two pieces to swap them
 const FALLBACK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#7fd0ff"/><circle cx="150" cy="55" r="30" fill="#ffd21f"/><path d="M0 210q50-50 100-10t100-20v120H0z" fill="#3cbf4a"/><rect x="45" y="150" width="70" height="60" fill="#ff8a1f"/><path d="M35 150l45-40 45 40z" fill="#e6392e"/><rect x="70" y="175" width="20" height="35" fill="#7a4a25"/><circle cx="40" cy="70" r="16" fill="#fff"/><circle cx="62" cy="70" r="20" fill="#fff"/></svg>');
-let pz = {n:2, order:[], sel:-1, img:'', won:false};
-const pzSolved = () => pz.order.every((p,i) => p===i);
+
+const puzzleDog = document.querySelector('.welcome svg');
+const puzzlePictures = DINOS.map(d => 'data:image/svg+xml,' + encodeURIComponent(dinoSVG(d,d.fill).replace('<svg ','<svg xmlns="http://www.w3.org/2000/svg" ').replace('><g fill=', '><rect width="300" height="300" rx="12" fill="'+d.bg+'"/><g fill=')));
+if(puzzleDog){
+  const dog = puzzleDog.cloneNode(true); dog.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  dog.insertAdjacentHTML('afterbegin','<rect width="180" height="150" fill="#b7dce9"/>');
+  puzzlePictures.unshift('data:image/svg+xml,'+encodeURIComponent(new XMLSerializer().serializeToString(dog)));
+}
+let pz = {n:1, order:[], sel:-1, img:'', won:false, placed:[], picture:-1};
+const pzSolved = () => pz.placed.every(Boolean);
 function newPuzzle(){
-  const pool = allowed.filter(a => a.thumb && server);
-  const a = pool[Math.floor(Math.random()*pool.length)];
-  pz.img = a ? art(a.thumb, 600, 900) : FALLBACK;
-  pz.n = S.get('pzn', 2); pz.sel = -1; pz.won = false;
-  pz.order = [...Array(pz.n*pz.n).keys()];
-  do { for(let i = pz.order.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [pz.order[i], pz.order[j]] = [pz.order[j], pz.order[i]]; } } while(pzSolved());
-  drawPuzzle();
+  // Two large halves by default; no timer, scores or penalties.
+  pz.n = [1,2,3,4].includes(pz.n) ? pz.n : 1;
+  pz.picture = (pz.picture+1)%puzzlePictures.length;
+  pz.img = puzzlePictures[pz.picture] || FALLBACK;
+  pz.sel = -1; pz.won = false;
+  const count = pz.n===1 ? 2 : pz.n*pz.n;
+  pz.placed = Array(count).fill(false);
+  pz.order = Array.from({length:count},(_,i)=>i);
+  for(let i=count-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pz.order[i],pz.order[j]]=[pz.order[j],pz.order[i]];}
+  if(pz.order.every((p,i)=>p===i)) pz.order.push(pz.order.shift());
+  pz.sel = pz.order[0]; drawPuzzle();
+}
+function pieceStyle(p){
+  const cols=pz.n===1?2:pz.n, rows=pz.n===1?1:pz.n;
+  return 'background-image:url("'+esc(pz.img)+'");background-size:'+cols*100+'% '+rows*100+'%;background-position:'+((p%cols)/(cols-1)*100)+'% '+(rows===1?0:Math.floor(p/cols)/(rows-1)*100)+'%';
 }
 function drawPuzzle(){
-  const n = pz.n, u = esc(pz.img);
-  $('gbody').innerHTML = `<div class="pz ${pz.won?'won':''}" style="--n:${n}">` + pz.order.map((p,i) =>
-    `<button class="pc ${i===pz.sel?'sel':''}" data-pos="${i}" aria-label="Puzzle piece" style="background-image:url('${u}');background-size:${n*100}% ${n*100}%;background-position:${(p%n)/(n-1)*100}% ${Math.floor(p/n)/(n-1)*100}%"></button>`).join('')
-    + '</div>' + (pz.won ? '<div id="win">You did it!</div>' : '');
-  $('gbar').innerHTML = `<img class="hint" alt="Finished picture" src="${u}">`
-    + [2,3,4].map(k => `<button class="btn ${k===n?'':'alt'}" data-n="${k}">${k*k} pieces</button>`).join('');
+  const cols=pz.n===1?2:pz.n, rows=pz.n===1?1:pz.n;
+  const tiles = pz.placed.map((placed,i)=>'<button class="pc target '+(placed?'placed':'')+'" data-target="'+i+'" aria-label="'+(placed?'Completed piece':'Match picture here')+'" '+(placed?'disabled':'')+' style=\''+pieceStyle(i)+'\'></button>').join('');
+  const pieces = pz.order.map(i=>'<button class="pc loose '+(i===pz.sel?'sel':'')+'" data-piece="'+i+'" aria-label="Select picture piece" style=\''+pieceStyle(i)+'\' '+(pz.placed[i]?'disabled hidden':'')+'></button>').join('');
+  $('gbody').innerHTML = '<div class="puzzleplay" style="--cols:'+cols+';--rows:'+rows+'"><div class="puzzleboard"><div class="pz '+(pz.won?'won':'')+'">'+tiles+'</div>'+(pz.won?'<div class="puzzlewin" role="status">★ You did it! ★<button class="btn" data-nextp>Next picture →</button></div>':'')+'</div><div class="puzzletray"><div class="puzzleprompt">'+(pz.won?'Great job!':'Find where this piece fits!')+'</div><div class="puzzlepieces">'+pieces+'</div><div class="puzzlestars" aria-label="'+pz.placed.filter(Boolean).length+' pieces placed">'+pz.placed.map(p=>p?'★':'☆').join(' ')+'</div></div></div>';
+  $('gbar').innerHTML = [1,2,3,4].map(k=>'<button class="btn '+(k===pz.n?'':'alt')+'" data-n="'+k+'">'+(k===1?2:k*k)+' pieces</button>').join('');
 }
-function openPuzzle(){ if(openGame('Puzzle', 'New puzzle')) newPuzzle(); }
-$('gbody').addEventListener('click', e => {
-  const b = e.target.closest('.pc'); if(!b || pz.won) return;
-  const i = +b.dataset.pos;
-  if(pz.sel < 0) pz.sel = i;
-  else { [pz.order[i], pz.order[pz.sel]] = [pz.order[pz.sel], pz.order[i]]; pz.sel = -1; pz.won = pzSolved(); }
-  drawPuzzle();
+function openPuzzle(){ if(openGame('Puzzle', 'New puzzle')){pz.n=1;newPuzzle();} }
+$('gbody').addEventListener('click',e=>{
+  if(e.target.closest('[data-nextp]')){newPuzzle();return;}
+  if(pz.won)return;
+  const piece=e.target.closest('[data-piece]');
+  if(piece&&!piece.disabled){pz.sel=+piece.dataset.piece;drawPuzzle();return;}
+  const target=e.target.closest('[data-target]');
+  if(!target||target.disabled||pz.sel<0)return;
+  const i=+target.dataset.target;
+  if(i!==pz.sel){target.classList.remove('tryagain');void target.offsetWidth;target.classList.add('tryagain');return;}
+  pz.placed[i]=true;pz.won=pzSolved();pz.sel=pz.order.find(j=>!pz.placed[j])??-1;drawPuzzle();
 });
 $('gbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
   if(b.dataset.c !== undefined){ brush = {color:COLORS[+b.dataset.c], stamp:null}; paintBar(); }
   else if(b.dataset.s !== undefined){ brush = {color:brush.color, stamp:STAMPS[+b.dataset.s]}; paintBar(); }
-  else if(b.dataset.n){ S.set('pzn', +b.dataset.n); newPuzzle(); }
+  else if(b.dataset.n){ pz.n = +b.dataset.n; newPuzzle(); }
 });
 $('gact').onclick = () => {
   if(cv && cv.isConnected){ if(ctx){ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } }
