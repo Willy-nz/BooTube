@@ -147,6 +147,19 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 @media(orientation:portrait){.puzzleplay{flex-direction:column;gap:8px}.puzzleboard{width:min(85%,48cqh);max-height:48%}.puzzletray{width:90%;max-height:48%}.puzzlepieces{width:min(72%,33cqh);flex-shrink:1}}
 /* Big forgiving toddler drag targets and art tools */
 .pc.loose{touch-action:none;cursor:grab}.pc.loose.dragging{opacity:.25}.puzzleghost{position:fixed!important;z-index:1000;pointer-events:none;transform:translate(-50%,-50%) scale(1.04);box-shadow:0 8px 24px #0006;outline:3px solid #ffd078;outline-offset:-3px;background-repeat:no-repeat;border-radius:10px}.pc.target{opacity:.48}.pc.target.placed{opacity:1}.puzzleprompt{color:#fff8e9}.stamp{background:#fff5e5;color:#243449;width:56px;height:56px;font-size:33px}.stamp.pick{border-color:#243449}.blob{width:55px;height:55px}#gbar{gap:12px;scrollbar-width:thin}.puzzlepieces{width:min(100%,78cqh)}@media(orientation:portrait){.puzzlepieces{width:min(85%,37cqh)}}
+/* Child-friendly video scrubbing */
+#player{--stripheight:132px}
+.seekbar{position:absolute;left:0;right:0;bottom:var(--stripheight);z-index:2;display:flex;gap:10px;align-items:center;padding:6px max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));background:linear-gradient(transparent,#000b);touch-action:none}
+.ov.hide ~ .seekbar{display:none}
+.seekbar button{width:48px;height:48px;flex:none;display:grid;place-items:center;background:#fff8e9;color:#19243b;border-radius:50%;padding:9px}
+.seekbar button svg{width:100%;height:100%}.seekbar button:disabled{opacity:.35}
+.seektrack{flex:1;min-width:0}.seektrack input{appearance:none;-webkit-appearance:none;display:block;width:100%;height:40px;min-height:0;padding:0;margin:0;background:transparent;border:0;cursor:pointer;touch-action:none}
+.seektrack input::-webkit-slider-runnable-track{height:9px;border-radius:8px;background:linear-gradient(to right,#ffd078 var(--progress,0%),#ffffff70 var(--progress,0%))}
+.seektrack input::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;background:#ffd078;border:3px solid #fff8e9;border-radius:50%;margin-top:-10.5px;box-shadow:0 2px 5px #0006}
+.seektrack input::-moz-range-track{height:9px;background:#ffffff70;border-radius:8px}.seektrack input::-moz-range-progress{height:9px;background:#ffd078;border-radius:8px}.seektrack input::-moz-range-thumb{width:24px;height:24px;background:#ffd078;border:3px solid #fff8e9;border-radius:50%}
+.seektimes{display:flex;justify-content:space-between;color:#fff;font-size:12px;font-variant-numeric:tabular-nums;margin-top:-6px}
+#player .ov{bottom:calc(var(--stripheight) + 62px)}
+@media(max-height:480px) and (orientation:landscape){#player{--stripheight:100px}.seekbar{padding-top:0;padding-bottom:2px}.seekbar button{width:40px;height:40px;padding:7px}.seektrack input{height:32px}#player .ov{bottom:calc(var(--stripheight) + 46px)}}
 </style>
 </head>
 <body>
@@ -196,6 +209,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
     </div>
     <button class="big" id="next" aria-label="Next show"><svg viewBox="0 0 24 24"><path d="M8.5 4 17 12l-8.5 8-2-2L13 12 6.5 5.9z"/></svg></button>
   </div>
+  <div id="seekbar" class="seekbar"><button id="seekback" aria-label="Back 10 seconds"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M7 12a11 11 0 1 1 0 12M7 4v8h8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">10</text></svg></button><div class="seektrack"><input id="seekrange" type="range" min="0" max="1" step="0.1" value="0" disabled aria-label="Skip to a different part of the video"><div class="seektimes"><span id="seekelapsed">0:00</span><span id="seektotal">0:00</span></div></div><button id="seekforward" aria-label="Forward 10 seconds"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M25 12a11 11 0 1 0 0 12M25 4v8h-8" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="16" y="21" font-size="10" text-anchor="middle" fill="currentColor" font-weight="bold">10</text></svg></button></div>
   <div id="strip" class="strip"></div>
 </div>
 
@@ -380,6 +394,7 @@ $('grid').addEventListener('click', e => { const b = e.target.closest('.tile'); 
 const vid = $('vid'); let hls = null, cur = -1, ep = null, sess = '', tick = null, hideT = null;
 function spinMsg(t, ok){ $('spint').textContent = t; $('spin').classList.toggle('err', !ok); }
 function stopStream(){
+  scrubbing=false; resetSeek();
   clearInterval(tick);
   if(hls){ hls.destroy(); hls = null; }
   vid.removeAttribute('src'); vid.load();
@@ -450,7 +465,24 @@ vid.addEventListener('ended', async () => {
   $('back').click();
 });
 function setIcon(){ $('player').classList.toggle('paused', vid.paused && !$('spin').classList.contains('on')); $('ppi').innerHTML = vid.paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M6 5h4v14H6zm8 0h4v14h-4z"/>'; }
-function poke(){ $('ov').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if(!vid.paused) $('ov').classList.add('hide'); }, 5000); }
+function poke(){ $('ov').classList.remove('hide'); clearTimeout(hideT); hideT = setTimeout(() => { if(!vid.paused && !scrubbing) $('ov').classList.add('hide'); }, 5000); }
+const seekRange=$('seekrange'); let scrubbing=false;
+function videoLength(){return Number.isFinite(vid.duration)&&vid.duration>0?vid.duration:0;}
+function timeLabel(t){t=Math.floor(Math.max(0,Number(t)||0));const h=Math.floor(t/3600),m=Math.floor(t/60)%60,ss=String(t%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+ss:m+':'+ss;}
+function paintSeek(t,d){seekRange.style.setProperty('--progress',(d?Math.max(0,Math.min(100,t/d*100)):0)+'%');$('seekelapsed').textContent=timeLabel(t);$('seektotal').textContent=timeLabel(d);}
+function resetSeek(){seekRange.disabled=true;seekRange.max=1;seekRange.value=0;$('seekback').disabled=$('seekforward').disabled=true;paintSeek(0,0);}
+function updateSeek(){const d=videoLength();seekRange.disabled=!d;$('seekback').disabled=$('seekforward').disabled=!d;if(!d){resetSeek();return;}if(scrubbing)return;seekRange.max=d;seekRange.value=Math.min(d,vid.currentTime||0);paintSeek(+seekRange.value,d);}
+function seekTo(t){const d=videoLength();if(!d)return;const target=Math.max(0,Math.min(Math.max(0,d-.1),t));try{vid.currentTime=target;}catch(e){}updateSeek();poke();}
+function finishScrub(){if(!scrubbing)return;const t=+seekRange.value;scrubbing=false;seekTo(t);}
+seekRange.addEventListener('pointerdown',()=>{if(seekRange.disabled)return;scrubbing=true;poke();});
+seekRange.addEventListener('input',()=>{const d=videoLength();if(!d)return;paintSeek(+seekRange.value,d);if(!scrubbing)seekTo(+seekRange.value);});
+seekRange.addEventListener('change',finishScrub);
+window.addEventListener('pointerup',finishScrub);
+window.addEventListener('pointercancel',()=>{if(scrubbing){scrubbing=false;updateSeek();poke();}});
+$('seekback').onclick=()=>seekTo(vid.currentTime-10);
+$('seekforward').onclick=()=>seekTo(vid.currentTime+10);
+['loadedmetadata','durationchange','timeupdate','seeked','playing'].forEach(ev=>vid.addEventListener(ev,updateSeek));
+resetSeek();
 function goFull(){ const d = document.documentElement; if(!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen().catch(()=>{}); }
 
 $('ov').addEventListener('click', e => { if(e.target===$('ov')) { if($('ov').classList.contains('hide')) poke(); else $('ov').classList.add('hide'); } });
