@@ -126,7 +126,7 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         String u = web.getUrl();
         if (u != null && u.startsWith("https://appassets.androidplatform.net/")) {
-            web.evaluateJavascript("if(document.getElementById('player').classList.contains('on'))document.getElementById('back').click();", null);
+            web.evaluateJavascript("window.btBack&&window.btBack()", null);
         } else if (web.canGoBack()) web.goBack();
         else web.loadUrl(HOME);
     }

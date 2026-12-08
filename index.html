@@ -96,6 +96,30 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 #spin.err .dots{display:none}#spin.err #spinimg{animation:none;filter:grayscale(1);opacity:.6}
 @keyframes bob{50%{transform:translateY(-12px) rotate(-2deg)}}@keyframes hop{50%{transform:translateY(-14px)}}
 @media (prefers-reduced-motion:reduce){#spinimg,.dots i{animation:none}}
+
+/* games */
+.gamesrow{display:flex;gap:14px;margin:0 0 22px}
+.gbtn{flex:1;display:flex;align-items:center;justify-content:center;gap:12px;min-height:84px;border-radius:22px;font-size:24px;font-weight:800;color:#1b1440;box-shadow:0 6px 0 rgba(0,0,0,.35)}
+.gbtn:active{transform:scale(.96)}.gbtn svg{width:44px;height:44px;flex:none}
+#gpaint{background:var(--sun)}#gpuzzle{background:var(--mint)}
+#game{position:fixed;inset:0;z-index:6;background:var(--bg);display:none;flex-direction:column;padding:max(8px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+#game.on{display:flex}
+.gtop{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:8px}
+#ghome{width:60px;height:60px}#ghome svg{width:32px;height:32px}
+#gtitle{font-size:24px;font-weight:800}
+#gbody{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
+#gbar{display:flex;gap:10px;align-items:center;overflow-x:auto;padding:10px 2px 2px}
+#gbar button{flex:none}
+#cv{width:100%;height:100%;background:#fff;border-radius:18px;touch-action:none;display:block}
+.blob{width:50px;height:50px;border-radius:50%;border:4px solid rgba(255,255,255,.35);padding:0}
+.blob.pick,.stamp.pick{border-color:#fff;transform:scale(1.18)}
+.stamp{width:50px;height:50px;border-radius:14px;border:4px solid transparent;background:var(--card);font-size:26px;padding:0}
+.pz{display:grid;grid-template-columns:repeat(var(--n),1fr);grid-template-rows:repeat(var(--n),1fr);gap:4px;height:100%;max-width:100%;aspect-ratio:2/3;max-height:calc((100vw - 20px)*1.5)}
+.pc{padding:0;border-radius:10px;background-color:var(--card);background-repeat:no-repeat;transition:transform .12s;outline:5px solid transparent;outline-offset:-5px}
+.pc.sel{outline-color:var(--sun);transform:scale(.93)}
+.pz.won{gap:0}.pz.won .pc{border-radius:0}
+#win{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding-bottom:18px;pointer-events:none;font-size:34px;font-weight:800;text-shadow:0 3px 8px #000;animation:hop .9s ease-in-out 3}
+#gbar .hint{height:72px;aspect-ratio:2/3;border-radius:8px;object-fit:cover;border:3px solid #fff}
 </style>
 </head>
 <body>
@@ -127,7 +151,11 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 <path d="M78 92Q83 95 88 92V97Q83 105 78 97Z" fill="#e996a0"/>
 <ellipse cx="49" cy="81" rx="6" ry="3.5" fill="#f4c9c6" opacity=".7"/><ellipse cx="117" cy="81" rx="6" ry="3.5" fill="#f4c9c6" opacity=".7"/>
 <path d="M70 110Q83 117 96 110" stroke="#ffd078" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="83" cy="116" r="7" fill="#ffd078" stroke="#d6a449" stroke-width="1.5"/><path d="M80 113V119M80 116L86 112M80 116L86 120" stroke="#19243b" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-</svg></div><h2 class="shelf-title">Your shows</h2><div id="grid" class="grid"></div>
+</svg></div><h2 class="shelf-title">Your shows</h2><div id="gamesrow" class="gamesrow" style="display:none">
+    <button class="gbtn" id="gpaint"><svg viewBox="0 0 24 24"><rect x="13.5" y="1.5" width="5" height="13" rx="2.5" transform="rotate(40 16 8)" fill="#1b1440"/><circle cx="7" cy="17.5" r="4.5" fill="#ff5a36"/></svg><span>Paint</span></button>
+    <button class="gbtn" id="gpuzzle"><svg viewBox="0 0 24 24" fill="#1b1440"><rect x="2" y="2" width="9" height="9" rx="2"/><rect x="13" y="2" width="9" height="9" rx="2"/><rect x="2" y="13" width="9" height="9" rx="2"/><rect x="14.5" y="14.5" width="9" height="9" rx="2" transform="rotate(12 19 19)" fill="#ff5a36"/></svg><span>Puzzle</span></button>
+  </div>
+  <div id="grid" class="grid"></div>
 </section>
 
 <!-- PLAYER -->
@@ -147,6 +175,17 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 </div>
 
 <div id="done2"><div>All done for today!<br><span class="muted" style="font-size:18px">Time for something else.</span><br><span class="muted" style="font-size:14px">Grown-ups: press and hold anywhere</span></div></div>
+
+<!-- GAMES -->
+<div id="game">
+  <div class="gtop">
+    <button class="big home" id="ghome" aria-label="Back to shows"><svg viewBox="0 0 24 24"><path d="M12 3 2 12h3v8h5v-5h4v5h5v-8h3z"/></svg></button>
+    <div id="gtitle"></div>
+    <button class="btn" id="gact"></button>
+  </div>
+  <div id="gbody"></div>
+  <div id="gbar"></div>
+</div>
 
 <!-- GROWN-UP CHECK -->
 <div id="pinbox">
@@ -187,6 +226,10 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
     <h2>Watching time each day</h2>
     <p class="muted">When time's up, BooTube shows "All done" until a grown-up unlocks it. 0 = no limit.</p>
     <div class="row"><input id="limit" type="number" min="0" max="600" step="5" style="width:110px"> minutes <button class="btn alt" id="resetday">Reset today's time</button></div>
+
+    <h2>Games</h2>
+    <p class="muted">Painting and puzzles on his home screen. Game time counts toward his daily time.</p>
+    <label class="row"><input type="checkbox" id="gameson" style="width:28px;height:28px;min-height:0"> Show games</label>
 
     <h2>Categories</h2>
     <p class="muted">Pick the Plex categories he can watch, like Kids or Family. None picked = everything on his profile.</p>
@@ -298,6 +341,7 @@ const art = (thumb, w, h) => thumb ? server.uri+'/photo/:/transcode?'+new URLSea
 let allowed = S.get('allowed', []);   // [{rk,title,thumb,type}]
 function renderHome(){
   show('home');
+  $('gamesrow').style.display = S.get('games', true) ? '' : 'none';
   const g = $('grid');
   if(!allowed.length){ g.innerHTML = '<div class="empty">No shows yet.<br><span class="muted">Hold the lock to set up.</span></div>'; return; }
   const pc = S.get('plays', {});
@@ -415,11 +459,108 @@ function used(){ const u = S.get('used', {}); return u.day===today() ? u.sec : 0
 function addUsed(sec){ S.set('used', {day:today(), sec:used()+sec}); }
 function timeUp(){ const lim = S.get('limit', 0); return lim > 0 && used() >= lim*60; }
 setInterval(() => {
-  if($('player').classList.contains('on') && !vid.paused){
+  const playing = $('player').classList.contains('on') && !vid.paused;
+  const gaming = $('game').classList.contains('on');
+  if(playing || gaming){
     addUsed(5);
-    if(timeUp()){ vid.pause(); report('stopped'); stopStream(); $('player').classList.remove('on'); $('done2').classList.add('on'); }
+    if(timeUp()){
+      if($('player').classList.contains('on')){ vid.pause(); report('stopped'); stopStream(); $('player').classList.remove('on'); }
+      closeGame(); $('done2').classList.add('on');
+    }
   }
 }, 5000);
+
+// ---------- games: painting and puzzles ----------
+function openGame(title, act){
+  if(timeUp()){ $('done2').classList.add('on'); return false; }
+  $('gtitle').textContent = title; $('gact').textContent = act; $('gbar').innerHTML = ''; $('gbody').innerHTML = '';
+  $('game').classList.add('on'); goFull(); return true;
+}
+function closeGame(){ $('game').classList.remove('on'); $('gbody').innerHTML = ''; $('gbar').innerHTML = ''; }
+$('ghome').onclick = closeGame;
+
+// painting
+const COLORS = ['#e6392e','#ff8a1f','#ffd21f','#3cbf4a','#2f8fe8','#8b4fd9','#ff6fb1','#7a4a25','#111111','#ffffff'];
+const STAMPS = ['⭐','❤️','🐾','🌈','🦋','🌸'];
+let brush = {color:COLORS[4], stamp:null}, cv = null, ctx = null;
+function paintBar(){
+  $('gbar').innerHTML = COLORS.map((c,i) => `<button class="blob ${!brush.stamp && brush.color===c?'pick':''}" data-c="${i}" style="background:${c}" aria-label="Colour"></button>`).join('')
+    + STAMPS.map((t,i) => `<button class="stamp ${brush.stamp===t?'pick':''}" data-s="${i}">${t}</button>`).join('');
+}
+function openPaint(){
+  if(!openGame('Paint', 'New page')) return;
+  $('gbody').innerHTML = '<canvas id="cv"></canvas>';
+  cv = $('cv'); ctx = cv.getContext('2d');
+  const size = () => {
+    const d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth*d), h = Math.round(cv.clientHeight*d);
+    if(!w || !h || (cv.width===w && cv.height===h)) return;
+    const old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
+    cv.width = w; cv.height = h; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    if(old.width > 1) ctx.drawImage(old, 0, 0, w, h);
+  };
+  cv.width = 1; cv.height = 1; requestAnimationFrame(size);
+  cv._size = size;
+  const last = {};
+  const pos = e => { const r = cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*cv.width/r.width, y:(e.clientY-r.top)*cv.height/r.height}; };
+  const k = () => cv.width / cv.clientWidth;
+  cv.addEventListener('pointerdown', e => {
+    e.preventDefault(); const p = pos(e);
+    if(brush.stamp){ ctx.font = Math.round(70*k())+'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(brush.stamp, p.x, p.y); return; }
+    last[e.pointerId] = p;
+    ctx.fillStyle = brush.color; ctx.beginPath(); ctx.arc(p.x, p.y, (brush.color==='#ffffff'?20:9)*k(), 0, 7); ctx.fill();
+  });
+  cv.addEventListener('pointermove', e => {
+    const a = last[e.pointerId]; if(!a) return; const p = pos(e);
+    ctx.strokeStyle = brush.color; ctx.lineWidth = (brush.color==='#ffffff'?40:18)*k(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last[e.pointerId] = p;
+  });
+  ['pointerup','pointercancel','pointerleave'].forEach(ev => cv.addEventListener(ev, e => { delete last[e.pointerId]; }));
+  paintBar();
+}
+addEventListener('resize', () => { if(cv && cv.isConnected && cv._size) cv._size(); });
+
+// puzzle: tap two pieces to swap them
+const FALLBACK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#7fd0ff"/><circle cx="150" cy="55" r="30" fill="#ffd21f"/><path d="M0 210q50-50 100-10t100-20v120H0z" fill="#3cbf4a"/><rect x="45" y="150" width="70" height="60" fill="#ff8a1f"/><path d="M35 150l45-40 45 40z" fill="#e6392e"/><rect x="70" y="175" width="20" height="35" fill="#7a4a25"/><circle cx="40" cy="70" r="16" fill="#fff"/><circle cx="62" cy="70" r="20" fill="#fff"/></svg>');
+let pz = {n:2, order:[], sel:-1, img:'', won:false};
+const pzSolved = () => pz.order.every((p,i) => p===i);
+function newPuzzle(){
+  const pool = allowed.filter(a => a.thumb && server);
+  const a = pool[Math.floor(Math.random()*pool.length)];
+  pz.img = a ? art(a.thumb, 600, 900) : FALLBACK;
+  pz.n = S.get('pzn', 2); pz.sel = -1; pz.won = false;
+  pz.order = [...Array(pz.n*pz.n).keys()];
+  do { for(let i = pz.order.length-1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [pz.order[i], pz.order[j]] = [pz.order[j], pz.order[i]]; } } while(pzSolved());
+  drawPuzzle();
+}
+function drawPuzzle(){
+  const n = pz.n, u = esc(pz.img);
+  $('gbody').innerHTML = `<div class="pz ${pz.won?'won':''}" style="--n:${n}">` + pz.order.map((p,i) =>
+    `<button class="pc ${i===pz.sel?'sel':''}" data-pos="${i}" aria-label="Puzzle piece" style="background-image:url('${u}');background-size:${n*100}% ${n*100}%;background-position:${(p%n)/(n-1)*100}% ${Math.floor(p/n)/(n-1)*100}%"></button>`).join('')
+    + '</div>' + (pz.won ? '<div id="win">You did it!</div>' : '');
+  $('gbar').innerHTML = `<img class="hint" alt="Finished picture" src="${u}">`
+    + [2,3,4].map(k => `<button class="btn ${k===n?'':'alt'}" data-n="${k}">${k*k} pieces</button>`).join('');
+}
+function openPuzzle(){ if(openGame('Puzzle', 'New puzzle')) newPuzzle(); }
+$('gbody').addEventListener('click', e => {
+  const b = e.target.closest('.pc'); if(!b || pz.won) return;
+  const i = +b.dataset.pos;
+  if(pz.sel < 0) pz.sel = i;
+  else { [pz.order[i], pz.order[pz.sel]] = [pz.order[pz.sel], pz.order[i]]; pz.sel = -1; pz.won = pzSolved(); }
+  drawPuzzle();
+});
+$('gbar').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.c !== undefined){ brush = {color:COLORS[+b.dataset.c], stamp:null}; paintBar(); }
+  else if(b.dataset.s !== undefined){ brush = {color:brush.color, stamp:STAMPS[+b.dataset.s]}; paintBar(); }
+  else if(b.dataset.n){ S.set('pzn', +b.dataset.n); newPuzzle(); }
+});
+$('gact').onclick = () => {
+  if($('gtitle').textContent === 'Paint'){ if(ctx){ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } }
+  else newPuzzle();
+};
+$('gpaint').onclick = openPaint;
+$('gpuzzle').onclick = openPuzzle;
+window.btBack = () => { if($('game').classList.contains('on')) closeGame(); else if($('player').classList.contains('on')) $('back').click(); };
 
 // ---------- grown-up gate: hold lock 2s, then PIN (or a sum if no PIN yet) ----------
 let holdT = null, entry = '', answer = null;
@@ -458,6 +599,7 @@ async function openParent(){
   show('parent'); msg(''); $('done2').classList.remove('on');
   $('vol').value = S.get('vol', 60); $('volv').textContent = $('vol').value + '%';
   $('limit').value = S.get('limit', 0);
+  $('gameson').checked = S.get('games', true);
   if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
   const signed = !!S.get('token');
   $('signedout').style.display = signed ? 'none' : '';
@@ -560,6 +702,7 @@ $('signout').onclick = () => { ['token','ptoken','pname','server','everything','
 $('done').onclick = renderHome;
 if(native){ $('pinapp').style.display = ''; $('pinapp').onclick = () => { renderHome(); try{ native.pin(); }catch(e){} }; }
 $('vol').oninput = e => { S.set('vol', +e.target.value); $('volv').textContent = e.target.value + '%'; vid.volume = volCap(); };
+$('gameson').onchange = e => S.set('games', e.target.checked);
 $('limit').onchange = e => { S.set('limit', Math.max(0, +e.target.value || 0)); msg('Time limit saved.'); };
 $('resetday').onclick = () => { S.set('used', {day:today(), sec:0}); msg('Today’s time reset.'); };
 
@@ -586,7 +729,7 @@ if(native){
 history.pushState({bt:1}, '');
 addEventListener('popstate', () => {
   history.pushState({bt:1}, '');
-  if($('player').classList.contains('on')) $('back').click();
+  window.btBack();
 });
 
 // ---------- start ----------
