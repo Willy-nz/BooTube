@@ -174,6 +174,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 #game.paint #gbar{display:block;min-width:0;padding:0;overflow:visible}
 .paint-tools{display:flex;gap:8px;padding:5px;overflow-x:auto;overscroll-behavior-x:contain}
 .paint-stickers{margin-top:3px;background:#202c45;border-radius:16px}
+.paint-tools{touch-action:pan-x}
 #game.paint :is(.blob,.stamp){width:48px;height:48px;transform:none}
 #game.paint .stamp{display:grid;place-items:center;font-size:24px}
 #game.paint .stamp img{width:100%;height:100%;max-width:39px;max-height:39px;object-fit:contain;pointer-events:none}
@@ -182,7 +183,7 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
   #game.paint.on{grid-template-columns:minmax(0,1fr) minmax(190px,30%);grid-template-rows:auto minmax(0,1fr);column-gap:12px}
   #game.paint .gtop{grid-column:1/-1}
   #game.paint #gbar{overflow:auto;overscroll-behavior:contain;align-self:stretch}
-  .paint-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));overflow:visible;justify-items:center}
+  .paint-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));overflow:visible;justify-items:center;touch-action:pan-y}
   .paint-stickers{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
 }
 
@@ -643,6 +644,9 @@ const ILLUSTRATED = [
   return {name,img};
 });
 const PAINT_SIZE = 1024;
+const TAP_SLOP = 8, TAP_MS = 600;
+const paintContacts = new Map(), toolTaps = new Map();
+const pointerMoved = (e,p) => Math.hypot(e.clientX-p.x,e.clientY-p.y) > TAP_SLOP;
 let brush = {color:COLORS[4], stamp:null}, cv = null, ctx = null, paintRevision = 0;
 
 function selectPaintTool(){
@@ -662,6 +666,7 @@ function paintBar(){
     + ILLUSTRATED.map(({name,img},i) => `<button class="stamp" data-art="${i}" aria-label="${name} sticker"><img src="${img.src}" alt="" draggable="false"></button>`).join('')
     + STAMPS.map((t,i) => `<button class="stamp" data-s="${i}">${t}</button>`).join('') + '</div>';
   $('gbar').scrollTop = 0;
+  toolTaps.clear();
   selectPaintTool();
 }
 function stampPaint(surface, p, stamp){
@@ -688,27 +693,50 @@ function openPaint(di){
     + (d ? '<div id="lines">'+pageArt(d, '#fff')+'</div>' : '') + '</div>';
   cv = $('cv'); ctx = cv.getContext('2d');
   clearPaintPage();
-  const last = new Map();
-  const pos = e => { const r = cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*cv.width/r.width, y:(e.clientY-r.top)*cv.height/r.height}; };
-  cv.addEventListener('pointerdown', e => {
-    if(e.button !== 0) return;
-    e.preventDefault(); const p = pos(e);
-    if(brush.stamp){ stampPaint(cv,p,brush.stamp); return; }
-    const line = {p,color:brush.color,width:brush.color === '#ffffff' ? 78 : 42};
-    last.set(e.pointerId,line);
-    cv.setPointerCapture(e.pointerId);
-    ctx.fillStyle = line.color; ctx.beginPath(); ctx.arc(p.x,p.y,line.width/2,0,2*Math.PI); ctx.fill();
+  const surface = cv;
+  const pos = e => {
+    const r = surface.getBoundingClientRect();
+    return {x:(e.clientX-r.left)*surface.width/r.width,y:(e.clientY-r.top)*surface.height/r.height};
+  };
+  const dot = ({p,color,width}) => {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(p.x,p.y,width/2,0,2*Math.PI); ctx.fill();
+  };
+  surface.addEventListener('pointerdown', e => {
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    e.preventDefault();
+    const touch = e.pointerType === 'touch';
+    const line = {x:e.clientX,y:e.clientY,p:pos(e),at:performance.now(),touch,
+      stamp:brush.stamp,color:brush.color,width:brush.color === '#ffffff' ? 78 : 42,
+      moved:false,usedAsRest:false};
+    paintContacts.set(e.pointerId,line);
+    surface.setPointerCapture(e.pointerId);
+    if(!touch){
+      if(line.stamp) stampPaint(surface,line.p,line.stamp);
+      else dot(line);
+    }
   });
-  cv.addEventListener('pointermove', e => {
-    const line = last.get(e.pointerId); if(!line) return; const p = pos(e);
+  surface.addEventListener('pointermove', e => {
+    const line = paintContacts.get(e.pointerId); if(!line) return;
+    if(line.touch && !line.moved && !pointerMoved(e,line)) return;
+    line.moved = true;
+    if(line.stamp) return;
+    const p = pos(e);
     ctx.strokeStyle = line.color; ctx.lineWidth = line.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
     ctx.beginPath(); ctx.moveTo(line.p.x,line.p.y); ctx.lineTo(p.x,p.y); ctx.stroke(); line.p = p;
   });
-  ['pointerup','pointercancel','lostpointercapture'].forEach(ev => cv.addEventListener(ev,e => last.delete(e.pointerId)));
+  surface.addEventListener('pointerup', e => {
+    const line = paintContacts.get(e.pointerId); paintContacts.delete(e.pointerId);
+    if(!line?.touch || line.moved || line.usedAsRest || pointerMoved(e,line) || performance.now()-line.at > TAP_MS) return;
+    // A resting touch should not leave a dot or an extra sticker when it lifts.
+    if(line.stamp) stampPaint(surface,line.p,line.stamp);
+    else dot(line);
+  });
+  ['pointercancel','lostpointercapture'].forEach(ev => surface.addEventListener(ev,e => paintContacts.delete(e.pointerId)));
   paintBar();
 }
 function clearPaintPage(){
   paintRevision++;
+  paintContacts.clear();
   ctx.fillStyle = '#fff'; ctx.fillRect(0,0,cv.width,cv.height);
 }
 
@@ -767,12 +795,44 @@ $('gbody').addEventListener('click',e=>{if(suppressPuzzleClick)return;
   if(i!==pz.sel){target.classList.remove('tryagain');void target.offsetWidth;target.classList.add('tryagain');return;}
   pz.placed[i]=true;pz.won=pzSolved();pz.sel=pz.order.find(j=>!pz.placed[j])??-1;drawPuzzle();
 });
+function choosePaintTool(b){
+  if(b.dataset.c !== undefined) brush = {color:COLORS[+b.dataset.c],stamp:null};
+  else if(b.dataset.art !== undefined) brush = {color:brush.color,stamp:ILLUSTRATED[+b.dataset.art]};
+  else if(b.dataset.s !== undefined) brush = {color:brush.color,stamp:STAMPS[+b.dataset.s]};
+  else return false;
+  selectPaintTool();
+  return true;
+}
+// A secondary touch doesn't always produce click. Track real taps without
+// swallowing swipe-to-scroll, and keep click for keyboard and mouse users.
+const paintToolButton = target => target.closest('button[data-c],button[data-art],button[data-s]');
+$('game').addEventListener('pointerdown',e => {
+  if(e.pointerType !== 'touch' || !$('game').classList.contains('paint')) return;
+  for(const line of paintContacts.values()) if(line.touch && !line.moved) line.usedAsRest = true;
+  for(const tap of toolTaps.values()) tap.cancelled = true;
+},true);
+$('gbar').addEventListener('pointerdown',e => {
+  if(e.pointerType !== 'touch') return;
+  const button = paintToolButton(e.target);
+  if(button) toolTaps.set(e.pointerId,{button,x:e.clientX,y:e.clientY,at:performance.now(),cancelled:false});
+});
+$('gbar').addEventListener('pointermove',e => {
+  const tap=toolTaps.get(e.pointerId);
+  if(tap && pointerMoved(e,tap)) tap.cancelled=true;
+});
+$('gbar').addEventListener('pointerup',e => {
+  const tap=toolTaps.get(e.pointerId);
+  toolTaps.delete(e.pointerId);
+  if(tap && !tap.cancelled && !pointerMoved(e,tap) && performance.now()-tap.at <= TAP_MS){
+    const hit=document.elementFromPoint(e.clientX,e.clientY);
+    if(hit && paintToolButton(hit)===tap.button) choosePaintTool(tap.button);
+  }
+});
+['pointercancel','lostpointercapture'].forEach(ev => $('gbar').addEventListener(ev,e => toolTaps.delete(e.pointerId)));
 $('gbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
-  if(b.dataset.c !== undefined){ brush = {color:COLORS[+b.dataset.c], stamp:null}; selectPaintTool(); }
-  else if(b.dataset.art !== undefined){ brush = {color:brush.color, stamp:ILLUSTRATED[+b.dataset.art]}; selectPaintTool(); }
-  else if(b.dataset.s !== undefined){ brush = {color:brush.color, stamp:STAMPS[+b.dataset.s]}; selectPaintTool(); }
-  else if(b.dataset.n){ pz.n = +b.dataset.n; newPuzzle(); }
+  if(e.pointerType === 'touch' && paintToolButton(b)) return;
+  if(!choosePaintTool(b) && b.dataset.n){ pz.n = +b.dataset.n; newPuzzle(); }
 });
 $('gact').onclick = () => {
   if(cv && cv.isConnected){ clearPaintPage(); }
