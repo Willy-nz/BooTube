@@ -162,6 +162,30 @@ html,body{font-family:system-ui,sans-serif}#home{max-width:1440px;margin:auto;pa
 @media(max-height:480px) and (orientation:landscape){#player{--stripheight:100px}.seekbar{padding-top:0;padding-bottom:2px}.seekbar button{width:40px;height:40px;padding:7px}.seektrack input{height:32px}#player .ov{bottom:calc(var(--stripheight) + 46px)}}
 #lines img{width:100%;height:100%;object-fit:contain}
 .tile.game .art img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+
+/* Paint: a square page keeps artwork aligned when the device turns. */
+#game.paint.on{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px;padding-inline:max(10px,env(safe-area-inset-left)) max(10px,env(safe-area-inset-right))}
+#game.paint .gtop{padding-bottom:0;min-width:0}
+#game.paint #ghome{width:48px;height:48px;flex:none}
+#game.paint #gtitle{font-size:20px}
+#game.paint #gbody{container-type:size}
+.paint-page{width:min(100cqw,100cqh);aspect-ratio:1;position:relative;max-width:100%;max-height:100%}
+.paint-page #lines{overflow:hidden;border-radius:18px}
+#game.paint #gbar{display:block;min-width:0;padding:0;overflow:visible}
+.paint-tools{display:flex;gap:8px;padding:5px;overflow-x:auto;overscroll-behavior-x:contain}
+.paint-stickers{margin-top:3px;background:#202c45;border-radius:16px}
+#game.paint :is(.blob,.stamp){width:48px;height:48px;transform:none}
+#game.paint .stamp{display:grid;place-items:center;font-size:24px}
+#game.paint .stamp img{width:100%;height:100%;max-width:39px;max-height:39px;object-fit:contain;pointer-events:none}
+#game.paint :is(.blob,.stamp).pick{outline-offset:0}
+@media(orientation:landscape) and (min-width:500px){
+  #game.paint.on{grid-template-columns:minmax(0,1fr) minmax(190px,30%);grid-template-rows:auto minmax(0,1fr);column-gap:12px}
+  #game.paint .gtop{grid-column:1/-1}
+  #game.paint #gbar{overflow:auto;overscroll-behavior:contain;align-self:stretch}
+  .paint-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(48px,1fr));overflow:visible;justify-items:center}
+  .paint-stickers{grid-template-columns:repeat(auto-fill,minmax(48px,1fr))}
+}
+
 </style>
 </head>
 <body>
@@ -548,6 +572,7 @@ setInterval(() => {
 function openGame(title, act){
   if(timeUp()){ $('done2').classList.add('on'); return false; }
   $('gtitle').textContent = title; $('gact').textContent = act; $('gbar').innerHTML = ''; $('gbody').innerHTML = '';
+  $('game').classList.toggle('paint', title === 'Paint');
   $('game').classList.add('on'); goFull(); return true;
 }
 function closeGame(){ clearPuzzleDrag(); $('game').classList.remove('on'); $('gbody').innerHTML = ''; $('gbar').innerHTML = ''; }
@@ -606,43 +631,86 @@ $('ggrid').addEventListener('click', e => { const b = e.target.closest('.tile');
 // painting
 const COLORS = ['#e6392e','#ff8a1f','#ffd21f','#3cbf4a','#2f8fe8','#8b4fd9','#ff6fb1','#7a4a25','#111111','#ffffff'];
 const STAMPS = ['🦖','🦕','🐶','🐱','🐰','🦊','🐻','🐼','🐨','🦁','🐯','🐵','🐸','🐧','🐥','🦉','🐢','🐬','🐳','🐙','🦋','🐝','🐞','🦄','🐾','🚒','🚜','🚂','🚗','🚓','🚑','🚚','🚀','✈️','🚁','⛵','⭐','🌙','☀️','☁️','🌈','⚡','❤️','💜','🎈','🎁','🎂','🍓','🍉','🍌','🍎','🍦','🌸','🌻','🌴','🍄','🌿','⚽','🏀','🎵'];
-let brush = {color:COLORS[4], stamp:null}, cv = null, ctx = null;
+// The illustrated stickers are bundled locally with the Android app.
+const ILLUSTRATED = [
+  ['kobe','Kobe'], ['t-rex','T-rex'], ['triceratops','Triceratops'],
+  ['fire-truck','Fire truck'], ['tractor','Tractor'], ['rocket','Rocket'],
+  ['rainbow','Rainbow'], ['star','Star'], ['heart','Heart'],
+  ['butterfly','Butterfly'], ['flower','Flower'], ['train','Train'],
+].map(([slug,name]) => {
+  const img = new Image();
+  img.src = 'assets/games/stickers/'+slug+'.png';
+  return {name,img};
+});
+const PAINT_SIZE = 1024;
+let brush = {color:COLORS[4], stamp:null}, cv = null, ctx = null, paintRevision = 0;
+
+function selectPaintTool(){
+  $('gbar').querySelectorAll('button').forEach(b => {
+    const {c,s,art} = b.dataset;
+    const picked = c !== undefined ? !brush.stamp && brush.color === COLORS[+c]
+      : brush.stamp === (art !== undefined ? ILLUSTRATED[+art] : STAMPS[+s]);
+    b.classList.toggle('pick',picked);
+    b.setAttribute('aria-pressed',picked);
+  });
+}
 function paintBar(){
-  $('gbar').innerHTML = COLORS.map((c,i) => `<button class="blob ${!brush.stamp && brush.color===c?'pick':''}" data-c="${i}" style="background:${c}" aria-label="Colour"></button>`).join('')
-    + STAMPS.map((t,i) => `<button class="stamp ${brush.stamp===t?'pick':''}" data-s="${i}">${t}</button>`).join('');
+  $('gbar').innerHTML =
+    '<div class="paint-tools" role="group" aria-label="Colours">'
+    + COLORS.map((c,i) => `<button class="blob" data-c="${i}" style="background:${c}" aria-label="${['Red','Orange','Yellow','Green','Blue','Purple','Pink','Brown','Black','White'][i]}"></button>`).join('')
+    + '</div><div class="paint-tools paint-stickers" role="group" aria-label="Stickers">'
+    + ILLUSTRATED.map(({name,img},i) => `<button class="stamp" data-art="${i}" aria-label="${name} sticker"><img src="${img.src}" alt="" draggable="false"></button>`).join('')
+    + STAMPS.map((t,i) => `<button class="stamp" data-s="${i}">${t}</button>`).join('') + '</div>';
+  $('gbar').scrollTop = 0;
+  selectPaintTool();
+}
+function stampPaint(surface, p, stamp){
+  const context = surface.getContext('2d');
+  if(typeof stamp === 'string'){
+    context.font = '144px sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
+    context.fillText(stamp, p.x, p.y);
+    return;
+  }
+  const img = stamp.img, rev = paintRevision;
+  const draw = () => {
+    if(!surface.isConnected || paintRevision !== rev || !img.naturalWidth) return;
+    const scale = 178 / Math.max(img.naturalWidth,img.naturalHeight);
+    const w = img.naturalWidth*scale, h = img.naturalHeight*scale;
+    context.drawImage(img,p.x-w/2,p.y-h/2,w,h);
+  };
+  if(img.complete) draw();
+  else img.addEventListener('load',draw,{once:true});
 }
 function openPaint(di){
   const d = DINOS[di];
   if(!openGame('Paint', d ? 'Start again' : 'New page')) return;
-  $('gbody').innerHTML = '<canvas id="cv"></canvas>' + (d ? '<div id="lines">'+pageArt(d, '#fff')+'</div>' : '');
+  $('gbody').innerHTML = '<div class="paint-page"><canvas id="cv" width="'+PAINT_SIZE+'" height="'+PAINT_SIZE+'" aria-label="Painting page"></canvas>'
+    + (d ? '<div id="lines">'+pageArt(d, '#fff')+'</div>' : '') + '</div>';
   cv = $('cv'); ctx = cv.getContext('2d');
-  const size = () => {
-    const d = Math.min(window.devicePixelRatio || 1, 2), w = Math.round(cv.clientWidth*d), h = Math.round(cv.clientHeight*d);
-    if(!w || !h || (cv.width===w && cv.height===h)) return;
-    const old = document.createElement('canvas'); old.width = cv.width; old.height = cv.height; old.getContext('2d').drawImage(cv, 0, 0);
-    cv.width = w; cv.height = h; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
-    if(old.width > 1) ctx.drawImage(old, 0, 0, w, h);
-  };
-  cv.width = 1; cv.height = 1; requestAnimationFrame(size);
-  cv._size = size;
-  const last = {};
+  clearPaintPage();
+  const last = new Map();
   const pos = e => { const r = cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*cv.width/r.width, y:(e.clientY-r.top)*cv.height/r.height}; };
-  const k = () => cv.width / cv.clientWidth;
   cv.addEventListener('pointerdown', e => {
+    if(e.button !== 0) return;
     e.preventDefault(); const p = pos(e);
-    if(brush.stamp){ ctx.font = Math.round(88*k())+'px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(brush.stamp, p.x, p.y); return; }
-    last[e.pointerId] = p;
-    ctx.fillStyle = brush.color; ctx.beginPath(); ctx.arc(p.x, p.y, (brush.color==='#ffffff'?24:13)*k(), 0, 7); ctx.fill();
+    if(brush.stamp){ stampPaint(cv,p,brush.stamp); return; }
+    const line = {p,color:brush.color,width:brush.color === '#ffffff' ? 78 : 42};
+    last.set(e.pointerId,line);
+    cv.setPointerCapture(e.pointerId);
+    ctx.fillStyle = line.color; ctx.beginPath(); ctx.arc(p.x,p.y,line.width/2,0,2*Math.PI); ctx.fill();
   });
   cv.addEventListener('pointermove', e => {
-    const a = last[e.pointerId]; if(!a) return; const p = pos(e);
-    ctx.strokeStyle = brush.color; ctx.lineWidth = (brush.color==='#ffffff'?48:26)*k(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(p.x, p.y); ctx.stroke(); last[e.pointerId] = p;
+    const line = last.get(e.pointerId); if(!line) return; const p = pos(e);
+    ctx.strokeStyle = line.color; ctx.lineWidth = line.width; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath(); ctx.moveTo(line.p.x,line.p.y); ctx.lineTo(p.x,p.y); ctx.stroke(); line.p = p;
   });
-  ['pointerup','pointercancel','pointerleave'].forEach(ev => cv.addEventListener(ev, e => { delete last[e.pointerId]; }));
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev => cv.addEventListener(ev,e => last.delete(e.pointerId)));
   paintBar();
 }
-addEventListener('resize', () => { if(cv && cv.isConnected && cv._size) cv._size(); });
+function clearPaintPage(){
+  paintRevision++;
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,cv.width,cv.height);
+}
 
 // puzzle: tap two pieces to swap them
 const FALLBACK = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 300"><rect width="200" height="300" fill="#7fd0ff"/><circle cx="150" cy="55" r="30" fill="#ffd21f"/><path d="M0 210q50-50 100-10t100-20v120H0z" fill="#3cbf4a"/><rect x="45" y="150" width="70" height="60" fill="#ff8a1f"/><path d="M35 150l45-40 45 40z" fill="#e6392e"/><rect x="70" y="175" width="20" height="35" fill="#7a4a25"/><circle cx="40" cy="70" r="16" fill="#fff"/><circle cx="62" cy="70" r="20" fill="#fff"/></svg>');
@@ -701,12 +769,13 @@ $('gbody').addEventListener('click',e=>{if(suppressPuzzleClick)return;
 });
 $('gbar').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
-  if(b.dataset.c !== undefined){ brush = {color:COLORS[+b.dataset.c], stamp:null}; paintBar(); }
-  else if(b.dataset.s !== undefined){ brush = {color:brush.color, stamp:STAMPS[+b.dataset.s]}; paintBar(); }
+  if(b.dataset.c !== undefined){ brush = {color:COLORS[+b.dataset.c], stamp:null}; selectPaintTool(); }
+  else if(b.dataset.art !== undefined){ brush = {color:brush.color, stamp:ILLUSTRATED[+b.dataset.art]}; selectPaintTool(); }
+  else if(b.dataset.s !== undefined){ brush = {color:brush.color, stamp:STAMPS[+b.dataset.s]}; selectPaintTool(); }
   else if(b.dataset.n){ pz.n = +b.dataset.n; newPuzzle(); }
 });
 $('gact').onclick = () => {
-  if(cv && cv.isConnected){ if(ctx){ ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); } }
+  if(cv && cv.isConnected){ clearPaintPage(); }
   else newPuzzle();
 };
 window.btBack = () => { if($('game').classList.contains('on')) closeGame(); else if($('player').classList.contains('on')) $('back').click(); };
